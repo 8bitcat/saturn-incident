@@ -1,0 +1,24 @@
+{
+  "appId": "io.eightbitcat.saturnincident",
+  "appName": "2011 Saturn Incident",
+  "webDir": "www",
+  "backgroundColor": "#07090c",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false,
+    "preferredContentMode": "mobile"
+  },
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "updateUrl": "",
+      "channelUrl": "",
+      "statsUrl": "",
+      "appReadyTimeout": 15000,
+      "resetWhenUpdate": true,
+      "autoDeleteFailed": true,
+      "autoDeletePrevious": true
+    }
+  }
+}

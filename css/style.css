@@ -1,0 +1,17 @@
+/* 2011 Saturn Incident – skalets stil (samma ton som Jupiter: svart, monospace, bärnsten) */
+:root { --bg: #07090c; --fg: #d8dde3; --dim: #6b737c; --amber: #f0a04b; --red: #ff2b2b; --cyan: #6fd3ff; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; overflow: hidden; -webkit-user-select: none; user-select: none; }
+#app { display: flex; flex-direction: column; height: 100%; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#top { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid #1a1f26; font-size: 12px; letter-spacing: 0.08em; }
+#top .brand { color: var(--amber); font-weight: bold; } #top .brand span { color: var(--dim); }
+#top .file { flex: 1; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#top .clock { color: var(--red); }
+#view { flex: 1; position: relative; display: flex; flex-direction: column; }
+.boot { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; }
+.boot canvas { width: min(88vw, 420px); aspect-ratio: 4 / 3; image-rendering: pixelated; border: 1px solid #1a1f26; }
+.boot h1 { margin: 14px 0 0; font-size: 22px; letter-spacing: 0.12em; }
+.boot .sub { margin: 0; color: var(--amber); font-size: 12px; letter-spacing: 0.1em; }
+.boot .note { margin: 18px 0 0; color: var(--dim); font-size: 11px; letter-spacing: 0.3em; }
+.blink { animation: blink 1s steps(1) infinite; } @keyframes blink { 50% { opacity: 0; } }
+.ver { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; color: #3b434c; font-size: 10px; letter-spacing: 0.08em; }
