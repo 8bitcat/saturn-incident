@@ -27,4 +27,4 @@ Bumps `js/config.js` + `version.json`, commits, tags, pushes (GitHub Pages = the
 `saturn-incident-<v>.zip` to the GitHub release. The app picks it up on next start and switches the start after.
 
 ## New App Store build
-`node D:/GamesProjects/snabbfilen/app/tools/codemagic.mjs start <codemagic-app-id> ios-testflight main`
+`node D:/GamesProjects/snabbfilen/app/tools/codemagic.mjs start 6b19d43bd374fe746096e92c ios-testflight main`

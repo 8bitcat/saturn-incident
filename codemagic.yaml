@@ -1,6 +1,6 @@
 # 2011 Saturn Incident som iOS-app: Codemagic bygger app/ (Capacitor) på en Mac i molnet och skickar bygget till
 # TestFlight – samma upplägg som 2011 Jupiter Incident. Se D:\GamesProjects\APPSTORE-AUTOMATION.md.
-#   Starta: node D:/GamesProjects/snabbfilen/app/tools/codemagic.mjs start <codemagic-app-id> ios-testflight main
+#   Starta: node D:/GamesProjects/snabbfilen/app/tools/codemagic.mjs start 6b19d43bd374fe746096e92c ios-testflight main
 workflows:
   ios-testflight:
     name: iOS → TestFlight (2011 Saturn Incident)
@@ -13,7 +13,7 @@ workflows:
         - apple_signing                   # CERTIFICATE_PRIVATE_KEY (hemlig)
       vars:
         BUNDLE_ID: io.eightbitcat.saturnincident
-        APP_STORE_APPLE_ID: 0             # fylls i av ny-app.mjs-körningen (2011 Saturn Incident i App Store Connect)
+        APP_STORE_APPLE_ID: 6845260554     # 2011 Saturn Incident i App Store Connect
         XCODE_PROJECT: App.xcodeproj
         XCODE_SCHEME: App
       node: 22
