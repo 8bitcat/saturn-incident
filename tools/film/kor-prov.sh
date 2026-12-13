@@ -49,8 +49,24 @@ comfy89() {
   (cd C:/AI/ComfyUI-ltx25 && PYTHONUTF8=1 .venv/Scripts/python.exe main.py --port 8189 --disable-pinned-memory --cache-ram 16 --disable-auto-launch > $OUT/comfy89.log 2>&1 &)
   uppe 8189
 }
+# Vakt (Carl 13 dec: «pinga den var 5 minut för att se så inget hängs»). Var 5:e minut: svarar ComfyUI-servern som
+# jobbet använder? Svarar den med fel eller inte alls (CUDA-minnet slut 18:36 → hängde 2 h), eller har dess logg stått
+# still i 15 min, stängs den. prov.mjs får då fel, kor() startar servern igen och fortsätter där den var.
+vakt() {
+  while sleep 300; do
+    for port in 8188 8189; do
+      pgrep -f "port $port" > /dev/null 2>&1 || powershell.exe -NoProfile -Command "if(-not (Get-NetTCPConnection -LocalPort $port -State Listen -ea 0)){exit 1}" > /dev/null 2>&1 || continue
+      log=$OUT/comfy${port#81}.log; ald=$(( $(date +%s) - $(stat -c %Y "$log" 2>/dev/null || date +%s) ))
+      if ! curl -sf -m 10 http://127.0.0.1:$port/system_stats > /dev/null; then echo "VAKT $(date +%H:%M): $port svarar inte, startas om"; stang $port
+      elif [ $ald -gt 900 ] && curl -s -m 5 http://127.0.0.1:$port/queue | grep -q '"queue_running": \[\['; then echo "VAKT $(date +%H:%M): $port har stått still i $ald s, startas om"; stang $port
+      else echo "VAKT $(date +%H:%M): $port ok"; fi
+    done
+  done
+}
 kor() { c=$1; shift; for v in 1 2 3 4; do $c; node tools/film/prov.mjs "$@" && return 0; echo "STANNADE ($v) $(date +%H:%M): $*"; sleep 10; done; echo "GAV UPP: $*"; return 1; }
 
+vakt & VAKT=$!
+trap 'kill $VAKT 2>/dev/null; slapp' EXIT
 echo "== RÖSTER $(date +%H:%M)"
 node tools/film/prov.mjs rost
 echo "== STILLBILDER $(date +%H:%M)"
