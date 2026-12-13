@@ -22,16 +22,19 @@ const W = 1024, H = 576, FPS = 24;
 
 // Stilarna. Inne = realityshowens egna kameror 2011; ute = dokumentärt rymdfoto (Carl: «bilder på Saturnus, rymdskeppet, flybys»)
 const INNE = 'photorealistic live-action footage, real actors, natural skin texture, realistic practical lighting, shot on a 2011 broadcast HD camcorder for a reality TV show, slight video noise, cinematic';
-const UTE = 'a real photograph from a robotic space probe camera, like raw Cassini images of Saturn: slightly grainy, muted natural colours, one harsh sunlight from the side, pitch black shadows, scientifically accurate thin flat rings, not a 3d render, not CGI, no glossy plastic look';
+const UTE = 'a grainy raw photograph taken by a robotic space probe camera at Saturn, low resolution with heavy sensor noise and film grain, muted natural beige and grey colours, slightly soft focus, one harsh sunlight from the side, pitch black shadows, scientifically accurate thin flat rings';
+const TOM = 'photorealistic footage of an empty film set, shot on a 2011 broadcast HD camcorder, slight video noise, cinematic';
 const JORD = 'photorealistic live-action footage, real people, realistic practical lighting, 2011 TV broadcast footage, slight video noise, cinematic';
-const INGEN_TEXT = 'no text, no letters, no logos, no flags, no flag patches, no insignia, no brand marks';
+// Z-Image Turbo och LTX distilled körs med cfg 1: negativ text finns inte, och «no X» i prompten LOCKAR fram X
+// (v2 13 dec: «no camera» gav kameror, «no flag patches» gav flaggor, «no braids» gav flätor). Skriv bara det som ska synas.
+const INGEN_TEXT = 'plain unbranded surfaces and plain clothing';
 
 // Besättningen och statisterna – samma text i varje tagning så att personen ser likadan ut överallt
 const FIG = {
   DALE: 'Captain Dale Whitaker, a 58 year old white American man, short grey crew cut, a weathered tanned face with deep lines, grey stubble, a steel wristwatch, a plain navy blue flight coverall',
   PRIYA: 'Dr. Priya Nair, a 33 year old Indian-American woman, black hair in a neat low bun, calm dark eyes, a light blue flight shirt with a stethoscope around her neck',
   LENA: 'Lena Kowalski, a 29 year old Polish-American woman, messy shoulder-length light brown hair with a pencil stuck behind her ear, a red flannel shirt over a black t-shirt',
-  MARCUS: 'Marcus Bell, a 26 year old Black American man, tall and broad, very short hair twists close to the head (no braids), a warm expressive face, a bright orange polo shirt',
+  MARCUS: 'Marcus Bell, a 26 year old Black American man, tall and broad, a short neat buzz cut, a warm expressive face, a bright orange polo shirt',
   SAM: 'Sam Delgado, a 24 year old Mexican-American woman, long black hair in two braids, blue ink scribbles on the back of her hand, a faded denim jacket over a yellow t-shirt',
   ELI: 'Eli Cho, a 31 year old Chinese-American man, shaggy black hair under a black beanie, a thin beard, a dark grey utility vest',
   HOST: 'a glamorous 45 year old American TV host woman with a glossy blonde bob, a bright pink blazer, a handheld microphone',
@@ -43,16 +46,17 @@ const HAN = { DALE: 'he', PRIYA: 'she', LENA: 'she', MARCUS: 'he', SAM: 'she', E
 const ROST = { DALE: 'leo', PRIYA: 'tara', LENA: 'zoe', MARCUS: 'dan', SAM: 'mia', ELI: 'zac', HOST: 'jess', FLIGHT: 'leo', TALLY: 'tara' };
 
 const SKEPP = 'Meridian, a long crewed spaceship from 2007: a cylindrical habitat module wrapped in scuffed matte white thermal blankets with only two tiny round portholes, a large silver dish antenna, two long rectangular gold solar panel wings, a slim truss to a dark engine section, no engine flame';
-const KABIN = 'inside the cramped cabin of the Meridian spaceship in 2011: white padded walls with velcro patches, grey handrails, bundled cables, small glowing monitors, a small round window with Saturn and its rings outside, plain unmarked clothes without patches';
+const RUM = 'the cramped cabin of the Meridian spaceship in 2011: plain white padded walls, grey handrails, bundled cables, small glowing monitors, a small round window with Saturn and its rings outside';
+const KABIN = 'inside ' + RUM + ', plain clothing';
 // Utan kamera i bild (provet 13 dec: alla hade en filmkamera i förgrunden). Bara Eli (12-sex) håller en.
-const KABIN_UTAN = KABIN + ', framed like a reality TV confession shot straight into the lens, no camera, camcorder or tripod anywhere in the frame';
+const KABIN_UTAN = KABIN + ', a tight head-and-shoulders portrait at eye level, the person fills the middle of the frame, the wall behind them';
 
 // Tagningarna i filmens ordning. rad = repliken (låst röst); utan rad gör LTX-2.5 ljudet efter `ljud`.
 // ute/jord väljer stil. sek = längd för tagningar utan replik. av = rösten hörs utan att någon i bild pratar.
 export const TAGNINGAR = [
   { namn: '01-saturnus', stil: UTE, sek: 6,
-    bild: `Saturn seen from a distance in deep black space, the whole planet small in the frame with its thin rings at a gentle tilt, a long bright white storm band wrapping around the northern hemisphere, far in the foreground the tiny dark silhouette of ${SKEPP}`,
-    video: 'The camera slowly pushes in toward Saturn. The tiny spaceship drifts slowly toward the planet. The stars are still. Slow, majestic, silent.',
+    bild: 'Saturn seen from far away in deep black space, the whole planet small in the middle of the frame with its thin rings at a gentle tilt, a long bright white storm band wrapping around the northern hemisphere, a few faint stars',
+    video: 'The camera slowly pushes in toward Saturn. The stars are still. Slow, majestic, silent.',
     ljud: 'a deep quiet space rumble, faint radio static, no music, no speech' },
   { namn: '02-studio', stil: JORD, vem: 'HOST',
     bild: 'standing in a glossy 2011 TV studio with blue and purple stage lights, a giant video wall behind her showing Saturn and its rings, a studio audience in the dark',
@@ -61,15 +65,15 @@ export const TAGNINGAR = [
     bild: 'in the foreground of a dim 2011 mission control room, rows of consoles with glowing screens and staff in headsets behind him, a huge wall screen showing Saturn with a small spacecraft icon',
     rad: { text: 'Meridian, Kestrel ground. You are on approach. Welcome to Saturn.', satt: 'calm and professional, speaking into his headset microphone, eyes on the wall screen', radio: true } },
   { namn: '04-forbi', stil: UTE, sek: 6,
-    bild: `${SKEPP} passing slowly through the frame, seen from the side at a distance, its whole length visible, Saturn and its thin rings far behind it`,
+    bild: `${SKEPP}, small in the frame and seen from the side at a distance, its whole length visible against black space, Saturn large and soft far behind it`,
     video: 'The spaceship glides slowly past the camera from left to right, the camera pans to follow it, sunlight glints on the gold solar panels.',
     ljud: 'a low deep whoosh and rumble, no music, no speech' },
   { namn: '05-ringplan', stil: UTE, sek: 5,
-    bild: "a close view of Saturn's rings from just above them: countless chunks of ice and rock of every size tumbling slowly in sunlight, the ring structure stretching away in long bright and dark bands, the curve of Saturn far in the distance",
+    bild: 'a close view inside a planetary ring: a dense field of dirty white ice boulders and grey rock chunks of every size floating in black space, lit hard from one side, filling the whole frame, the field stretching away into a thin bright band',
     video: 'The ice chunks drift and tumble slowly past the camera, sunlight glints on them, the camera glides slowly forward over the rings.',
     ljud: 'a low deep rumble, faint ticking of ice grit on metal, no music, no speech' },
   { namn: '06-grupp', stil: INNE, sek: 5,
-    bild: `six crew members floating together in weightlessness ${KABIN_UTAN}: ${FIG.DALE}; ${FIG.PRIYA}; ${FIG.LENA}; ${FIG.MARCUS}; ${FIG.SAM}; ${FIG.ELI}. All faces clearly visible, waving at the camera`,
+    bild: `a group portrait of exactly six crew members, three in front and three behind, floating together in weightlessness ${KABIN}: ${FIG.DALE}; ${FIG.PRIYA}; ${FIG.LENA}; ${FIG.MARCUS}; ${FIG.SAM}; ${FIG.ELI}. All six faces clearly visible, smiling`,
     video: 'The six crew members float gently in weightlessness and wave at the camera, their hair drifting, small friendly nods, mouths closed.',
     ljud: 'a quiet cabin hum, soft breathing, a faint beep, no music, no words' },
   { namn: '07-en', stil: INNE, vem: 'DALE', bild: KABIN_UTAN, rad: { text: 'One.', satt: 'dry and steady, a small nod' } },
@@ -79,30 +83,30 @@ export const TAGNINGAR = [
   { namn: '11-fem', stil: INNE, vem: 'SAM', bild: KABIN_UTAN, rad: { text: 'Five.', satt: 'bright and curious' } },
   { namn: '12-sex', stil: INNE, vem: 'ELI', bild: `${KABIN}, he holds a small handheld camcorder at arm's length and films his own face`,
     rad: { text: 'And six. That\'s me. Behind the camera.', satt: 'quiet and wry, talking to the camcorder like a friend' } },
-  { namn: '13-tom', stil: INNE, sek: 5, av: 'TALLY',
-    bild: `${KABIN_UTAN}, completely empty, nobody there, six plain grey seats with loose grey harness straps, one strap floating in the air, the monitors flicker`,
-    video: 'The camera drifts very slowly across the empty cabin. A loose strap floats. The monitors flicker. Nobody is there.',
+  { namn: '13-tom', sek: 5, av: 'TALLY',
+    stil: TOM, bild: `an empty seat row inside ${RUM}: six plain grey seats with loose grey harness straps, one strap floating in the air, dim light, the monitors flicker`,
+    video: 'The camera drifts very slowly across the empty cabin. A loose strap floats. The monitors flicker. The seats stay empty.',
     rad: { text: 'and the rest.', satt: 'a faint whisper from nowhere', viska: true } },
   { namn: '14-lena-storm', stil: INNE, vem: 'LENA',
-    bild: 'floating inside the cabin, half turned to the camera, a small round porthole in the white wall just behind her shoulder, she points back at it, through the porthole Saturn with a long bright white storm band across its northern half, her whole body clearly inside the cabin in front of the wall',
+    bild: `floating ${KABIN}, a waist-up portrait, a small round porthole in the white wall just behind her shoulder, she points back at it, through the porthole Saturn with a long bright white storm band across its northern half, she is inside the cabin in front of the wall`,
     rad: { text: "That's the storm. Biggest one in twenty years. And it's still growing.", satt: 'fast and excited, pointing at the window, then turning to the camera, eyes wide with wonder' } },
   { namn: '15-rostlinjen', stil: JORD, sek: 5,
     bild: 'a 2011 TV phone-vote call center at night, rows of young operators with telephone headsets at desks with landline phones and boxy monitors, a big wall screen shows Saturn',
     video: 'Operators answer ringing phones and type fast, the camera slowly tracks along the row of desks.',
     ljud: 'many telephones ringing, keyboards clicking, a busy murmur of voices, no clear words, no music' },
   { namn: '16-enceladus', stil: UTE, sek: 6,
-    bild: `the small white icy moon Enceladus filling the left half of the frame, backlit by the distant sun, glittering jets of ice spray erupting from long blue cracks at its south pole into space, the spray comes from the moon itself, ${SKEPP} small and far away on the right, Saturn's thin rings behind`,
-    video: 'The jets of ice spray rise slowly from the moon and glitter in the sunlight, the small distant spaceship drifts slowly toward the plume.',
+    bild: 'the small white icy moon Enceladus filling the left half of the frame against black space, backlit by the distant sun, tall glittering fountains of ice spray erupting from long blue cracks at its south pole, the bright plume fanning out into space',
+    video: 'The fountains of ice spray rise slowly from the moon and glitter in the sunlight. Slow, silent.',
     ljud: 'a soft hiss of ice crystals on metal, a low rumble, no music, no speech' },
   { namn: '17-marcus', stil: INNE, vem: 'MARCUS',
-    bild: 'alone in a tiny padded confession booth on the spaceship, a single soft lamp, dark behind, looking straight into the lens, no camera visible in the frame',
+    bild: 'alone in a tiny padded confession booth on the spaceship, a single soft lamp, dark behind, a tight head-and-shoulders portrait looking straight into the lens',
     rad: { text: 'Is it weird that I miss my dog breathing? Like, just the sound of it.', satt: 'quiet and vulnerable, looking down, then straight into the camera' } },
   { namn: '18-sam', stil: INNE, vem: 'SAM',
     bild: 'alone in a tiny padded confession booth on the spaceship, a single soft lamp, holding up the back of her hand with blue ink scribbles to the camera',
     rad: { text: 'Everybody keeps saying Tuesday. It was Tuesday yesterday.', satt: 'uneasy and frowning, holding up her hand, glancing over her shoulder' } },
   { namn: '19-hexagon', stil: UTE, sek: 7,
-    bild: `a real probe photograph looking straight down at Saturn's north pole: the planet's cloud tops fill the whole frame, a huge six-sided hexagon-shaped band of clouds with straight edges around the pole, a dark swirling hurricane eye at the very center, muted blue-grey and gold colours, no rings in the frame, the tiny dark silhouette of ${SKEPP} near the top edge`,
-    video: 'The clouds stream slowly along the straight edges of the hexagon, the dark eye at the center swirls, the tiny spaceship drifts slowly across the top.',
+    bild: "looking straight down at Saturn's north pole from high above: banded gas-giant cloud tops fill the whole frame, a giant hexagon, a six-sided jet stream of pale gold clouds with six straight edges and six corners circling the pole, a dark swirling hurricane eye at the very center, muted blue-grey and gold colours",
+    video: 'The clouds stream slowly along the straight edges of the hexagon, the dark eye at the center swirls slowly.',
     ljud: 'a deep low rumble and a faint radio ticking like a slow clock, no music, no speech' },
 ];
 
@@ -115,7 +119,7 @@ async function kor(host, g, namn) {
   for (let i = 0; i < 10800; i++) {
     await new Promise((res) => setTimeout(res, 1000));
     const h = (await (await fetch(host + '/history/' + j.prompt_id)).json())[j.prompt_id];
-    if (!h) continue;
+    if (!h) { if (i % 60 === 59 && !(await fetch(host + '/system_stats').then((r) => r.ok, () => false))) throw new Error('ComfyUI svarar inte (minnet slut?) ' + namn); continue; }
     if (h.status?.status_str === 'error') throw new Error('körfel: ' + JSON.stringify(h.status.messages).slice(0, 2500));
     return Object.values(h.outputs);
   }
@@ -169,7 +173,7 @@ async function bild(tg, seed) {
 
 // ── video (LTX-2.5, ComfyUI 8189) ─────────────────────────────────────────────────────────────────────────
 function videoText(tg) {
-  if (!tg.vem) return `${tg.stil}. ${tg.bild}. ${tg.video}${tg.rad ? ' Nobody is visible and nobody speaks on screen.' : ''} Sound: ${tg.ljud || 'silence'}. ${INGEN_TEXT}.`;
+  if (!tg.vem) return `${tg.stil}. ${tg.bild}. ${tg.video}${tg.rad ? ' The room stays empty and still.' : ''} Sound: ${tg.ljud || 'silence'}. ${INGEN_TEXT}.`;
   const v = tg.vem, n = NAMN[v], h = HAN[v];
   return `${tg.stil}. ${FIG[v]}, ${tg.bild}. ${n} speaks ${tg.rad.satt}, ${ordLangd(tg.rad.text)}. ${h[0].toUpperCase() + h.slice(1)} moves the lips only while speaking, lips and jaw clearly in sync with every word, and keeps the mouth closed before and after. Natural blinking, small head and body movements, real emotion in the face. Static camera. ${INGEN_TEXT}.`;
 }

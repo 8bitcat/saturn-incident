@@ -36,13 +36,16 @@ trap slapp EXIT
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$JOUT/minnesvakt.ps1" >> tools/out/prov/minnesvakt.log 2>&1 &
 stang() { powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | ?{ \$_.CommandLine -match 'main\.py' -and \$_.CommandLine -match '--port $1' } | %{ Stop-Process -Id \$_.ProcessId -Force -ea 0 }"; sleep 5; }
 uppe() { n=0; until curl -s -m 3 http://127.0.0.1:$1/system_stats > /dev/null; do sleep 3; n=$((n+1)); [ $n -gt 120 ] && { echo "COMFY $1 STARTADE INTE"; return 1; }; done; }
+# -f: en ComfyUI som svarar 500 (CUDA-minnet slut, 13 dec) räknas som nere och startas om
 comfy88() {
-  curl -s -m 3 http://127.0.0.1:8188/system_stats > /dev/null && return
+  curl -sf -m 3 http://127.0.0.1:8188/system_stats > /dev/null && return
+  stang 8188
   (cd "D:/Egen AI/ComfyUi Resources" && PYTHONUTF8=1 .venv/Scripts/python.exe $M/main.py --disable-pinned-memory --cache-ram 16 --user-directory "D:/Egen AI/ComfyUi Resources/user" --input-directory "D:/Egen AI/ComfyUi Resources/input" --output-directory "D:/Egen AI/ComfyUi Resources/output" --front-end-root $M/web_custom_versions/desktop_app --base-directory "D:/Egen AI/ComfyUi Resources" --extra-model-paths-config $JOUT/comfy-paths.yaml --listen 127.0.0.1 --port 8188 > $OUT/comfy88.log 2>&1 &)
   uppe 8188
 }
 comfy89() {
-  curl -s -m 3 http://127.0.0.1:8189/system_stats > /dev/null && return
+  curl -sf -m 3 http://127.0.0.1:8189/system_stats > /dev/null && return
+  stang 8189
   (cd C:/AI/ComfyUI-ltx25 && PYTHONUTF8=1 .venv/Scripts/python.exe main.py --port 8189 --disable-pinned-memory --cache-ram 16 --disable-auto-launch > $OUT/comfy89.log 2>&1 &)
   uppe 8189
 }
@@ -53,6 +56,11 @@ node tools/film/prov.mjs rost
 echo "== STILLBILDER $(date +%H:%M)"
 stang 8189
 kor comfy88 bild
+# Granskning av stillbilderna innan video (v3): Claude tittar, gör om dåliga med «prov.mjs bild <namn> --om --seed N»
+# och skapar tools/out/prov/GODKANT. Högst 25 min, sedan går det vidare ändå.
+echo "STILLBILDER KLARA, väntar på GODKANT $(date +%H:%M)"
+n=0; until [ -f tools/out/prov/GODKANT ] || [ $n -ge 75 ]; do sleep 20; n=$((n+1)); done; rm -f tools/out/prov/GODKANT
+echo "GODKÄNT $(date +%H:%M)"
 stang 8188
 echo "== VIDEO $(date +%H:%M)"
 kor comfy89 video
