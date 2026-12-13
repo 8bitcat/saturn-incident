@@ -79,7 +79,7 @@ ASC=$(wslpath -w "$HAR/asc-xtool.mjs")
 asc() { (cd /mnt/c && node.exe "$ASC" "$@" --variant "$VARIANT") | tr -d '\r'; }
 PROJ="$HOME/xt/$APPNAMN"
 SIGN="$HOME/xt/sign/$VARIANT"
-IPA="$HOME/xt/ut/$APPNAMN.ipa"
+IPA="$HOME/xt/ut-$APPNAMN/$APPNAMN.ipa"
 
 echo "Bygger $NAMN ($BUNDLE, app $APPID) version $VERSION$([ $UPPLADDNING = 1 ] || echo ', utan uppladdning')"
 
@@ -126,7 +126,7 @@ grep -vE 'Assets\.car|AppIcon[0-9]' "$PLOG" || true
 [ -s "$IPA" ] || stopp "ingen ipa i $IPA"
 
 # kontroller på den färdiga appen: id, version, signatur och att pluginklasserna finns kvar (dead_strip)
-APPD="$HOME/xt/ut/Payload/$APPNAMN.app"
+APPD="$HOME/xt/ut-$APPNAMN/Payload/$APPNAMN.app"
 python3 - "$APPD/Info.plist" "$BUNDLE" "$VERSION" "$NR" <<'PY' || stopp "Info.plist i appen stämmer inte"
 import plistlib, sys
 i = plistlib.load(open(sys.argv[1], 'rb'))
@@ -141,6 +141,9 @@ for c in $(grep -oE '[A-Za-z]+Plugin\.self' "$HAR/mall/XtoolPluginer.swift" | se
   [ "$n" -gt 0 ] || stopp "pluginen $c saknas i binären (dead_strip?)"
 done
 echo "pluginerna finns kvar i binären"
+# Apples alla kända fel (D:\GamesProjects\APPLE-FEL.md): stoppar före uppladdning i stället för ett felmejl efteråt.
+# Skriptet ligger i mobilfabriken så att nya kontroller gäller alla appar direkt.
+python3 "$REPO/../mobilfabriken/ios-linux/inskickskoll.py" "$APPD" || stopp "inskickskoll.py hittade fel som Apple avvisar (se ovan och APPLE-FEL.md)"
 ls -la "$IPA"
 
 if [ $UPPLADDNING = 0 ]; then
