@@ -22,16 +22,16 @@ const W = 1024, H = 576, FPS = 24;
 
 // Stilarna. Inne = realityshowens egna kameror 2011; ute = dokumentärt rymdfoto (Carl: «bilder på Saturnus, rymdskeppet, flybys»)
 const INNE = 'photorealistic live-action footage, real actors, natural skin texture, realistic practical lighting, shot on a 2011 broadcast HD camcorder for a reality TV show, slight video noise, cinematic';
-const UTE = 'photorealistic space documentary footage, a real spacecraft photographed in deep space, scientifically accurate Saturn, hard sunlight and deep black shadows, IMAX quality, cinematic';
+const UTE = 'a real photograph from a robotic space probe camera, like raw Cassini images of Saturn: slightly grainy, muted natural colours, one harsh sunlight from the side, pitch black shadows, scientifically accurate thin flat rings, not a 3d render, not CGI, no glossy plastic look';
 const JORD = 'photorealistic live-action footage, real people, realistic practical lighting, 2011 TV broadcast footage, slight video noise, cinematic';
-const INGEN_TEXT = 'no text, no letters, no logos, no flags, no insignia';
+const INGEN_TEXT = 'no text, no letters, no logos, no flags, no flag patches, no insignia, no brand marks';
 
 // Besättningen och statisterna – samma text i varje tagning så att personen ser likadan ut överallt
 const FIG = {
   DALE: 'Captain Dale Whitaker, a 58 year old white American man, short grey crew cut, a weathered tanned face with deep lines, grey stubble, a steel wristwatch, a plain navy blue flight coverall',
   PRIYA: 'Dr. Priya Nair, a 33 year old Indian-American woman, black hair in a neat low bun, calm dark eyes, a light blue flight shirt with a stethoscope around her neck',
   LENA: 'Lena Kowalski, a 29 year old Polish-American woman, messy shoulder-length light brown hair with a pencil stuck behind her ear, a red flannel shirt over a black t-shirt',
-  MARCUS: 'Marcus Bell, a 26 year old Black American man, tall and broad, short twists, a warm expressive face, a bright orange polo shirt',
+  MARCUS: 'Marcus Bell, a 26 year old Black American man, tall and broad, very short hair twists close to the head (no braids), a warm expressive face, a bright orange polo shirt',
   SAM: 'Sam Delgado, a 24 year old Mexican-American woman, long black hair in two braids, blue ink scribbles on the back of her hand, a faded denim jacket over a yellow t-shirt',
   ELI: 'Eli Cho, a 31 year old Chinese-American man, shaggy black hair under a black beanie, a thin beard, a dark grey utility vest',
   HOST: 'a glamorous 45 year old American TV host woman with a glossy blonde bob, a bright pink blazer, a handheld microphone',
@@ -42,14 +42,16 @@ const HAN = { DALE: 'he', PRIYA: 'she', LENA: 'she', MARCUS: 'he', SAM: 'she', E
 // Orpheus-röster (amerikanska): män leo/dan/zac, kvinnor tara/leah/jess/zoe/mia. <gasp> används aldrig (skrapar metall).
 const ROST = { DALE: 'leo', PRIYA: 'tara', LENA: 'zoe', MARCUS: 'dan', SAM: 'mia', ELI: 'zac', HOST: 'jess', FLIGHT: 'leo', TALLY: 'tara' };
 
-const SKEPP = 'Meridian, a long white crewed spaceship from 2007: a cylindrical white habitat module with a row of small square windows, a large silver dish antenna, two long rectangular gold solar panel wings, a slim truss to a softly glowing engine section, plain white hull';
-const KABIN = 'inside the cramped cabin of the Meridian spaceship in 2011: white padded walls with velcro patches, grey handrails, bundled cables, small glowing monitors, a small round window with Saturn and its rings outside, a reality TV camera point of view';
+const SKEPP = 'Meridian, a long crewed spaceship from 2007: a cylindrical habitat module wrapped in scuffed matte white thermal blankets with only two tiny round portholes, a large silver dish antenna, two long rectangular gold solar panel wings, a slim truss to a dark engine section, no engine flame';
+const KABIN = 'inside the cramped cabin of the Meridian spaceship in 2011: white padded walls with velcro patches, grey handrails, bundled cables, small glowing monitors, a small round window with Saturn and its rings outside, plain unmarked clothes without patches';
+// Utan kamera i bild (provet 13 dec: alla hade en filmkamera i förgrunden). Bara Eli (12-sex) håller en.
+const KABIN_UTAN = KABIN + ', framed like a reality TV confession shot straight into the lens, no camera, camcorder or tripod anywhere in the frame';
 
 // Tagningarna i filmens ordning. rad = repliken (låst röst); utan rad gör LTX-2.5 ljudet efter `ljud`.
 // ute/jord väljer stil. sek = längd för tagningar utan replik. av = rösten hörs utan att någon i bild pratar.
 export const TAGNINGAR = [
   { namn: '01-saturnus', stil: UTE, sek: 6,
-    bild: `Saturn in deep black space, the rings seen at a gentle tilt, a long bright white storm band wrapping all the way around the northern hemisphere, in the foreground the small distant silhouette of ${SKEPP}`,
+    bild: `Saturn seen from a distance in deep black space, the whole planet small in the frame with its thin rings at a gentle tilt, a long bright white storm band wrapping around the northern hemisphere, far in the foreground the tiny dark silhouette of ${SKEPP}`,
     video: 'The camera slowly pushes in toward Saturn. The tiny spaceship drifts slowly toward the planet. The stars are still. Slow, majestic, silent.',
     ljud: 'a deep quiet space rumble, faint radio static, no music, no speech' },
   { namn: '02-studio', stil: JORD, vem: 'HOST',
@@ -59,48 +61,48 @@ export const TAGNINGAR = [
     bild: 'in the foreground of a dim 2011 mission control room, rows of consoles with glowing screens and staff in headsets behind him, a huge wall screen showing Saturn with a small spacecraft icon',
     rad: { text: 'Meridian, Kestrel ground. You are on approach. Welcome to Saturn.', satt: 'calm and professional, speaking into his headset microphone, eyes on the wall screen', radio: true } },
   { namn: '04-forbi', stil: UTE, sek: 6,
-    bild: `${SKEPP} flying close past the camera, seen from the side, Saturn with its bright rings huge in the background`,
+    bild: `${SKEPP} passing slowly through the frame, seen from the side at a distance, its whole length visible, Saturn and its thin rings far behind it`,
     video: 'The spaceship glides slowly past the camera from left to right, the camera pans to follow it, sunlight glints on the gold solar panels.',
     ljud: 'a low deep whoosh and rumble, no music, no speech' },
   { namn: '05-ringplan', stil: UTE, sek: 5,
-    bild: "the view from a camera mounted on the white hull of a spaceship skimming just above Saturn's rings edge-on, countless chunks of ice and grit streaming past, the rings stretch to the horizon like a bright flat road, the planet's curve above",
-    video: 'Ring particles stream fast past the camera, small grains of ice hit the hull and spark, the camera shakes slightly.',
-    ljud: 'ice grit pinging and ticking on a metal hull like hail, a low rumble, no music, no speech' },
+    bild: "a close view of Saturn's rings from just above them: countless chunks of ice and rock of every size tumbling slowly in sunlight, the ring structure stretching away in long bright and dark bands, the curve of Saturn far in the distance",
+    video: 'The ice chunks drift and tumble slowly past the camera, sunlight glints on them, the camera glides slowly forward over the rings.',
+    ljud: 'a low deep rumble, faint ticking of ice grit on metal, no music, no speech' },
   { namn: '06-grupp', stil: INNE, sek: 5,
-    bild: `six crew members floating together in weightlessness ${KABIN}: ${FIG.DALE}; ${FIG.PRIYA}; ${FIG.LENA}; ${FIG.MARCUS}; ${FIG.SAM}; ${FIG.ELI}. All faces clearly visible, waving at the camera`,
+    bild: `six crew members floating together in weightlessness ${KABIN_UTAN}: ${FIG.DALE}; ${FIG.PRIYA}; ${FIG.LENA}; ${FIG.MARCUS}; ${FIG.SAM}; ${FIG.ELI}. All faces clearly visible, waving at the camera`,
     video: 'The six crew members float gently in weightlessness and wave at the camera, their hair drifting, small friendly nods, mouths closed.',
     ljud: 'a quiet cabin hum, soft breathing, a faint beep, no music, no words' },
-  { namn: '07-en', stil: INNE, vem: 'DALE', bild: KABIN, rad: { text: 'One.', satt: 'dry and steady, a small nod' } },
-  { namn: '08-tva', stil: INNE, vem: 'PRIYA', bild: KABIN, rad: { text: 'Two.', satt: 'precise and kind' } },
-  { namn: '09-tre', stil: INNE, vem: 'LENA', bild: KABIN, rad: { text: 'Three!', satt: 'fast and excited' } },
-  { namn: '10-fyra', stil: INNE, vem: 'MARCUS', bild: KABIN, rad: { text: 'Four, baby!', satt: 'loud and warm, pointing at the camera' } },
-  { namn: '11-fem', stil: INNE, vem: 'SAM', bild: KABIN, rad: { text: 'Five.', satt: 'bright and curious' } },
+  { namn: '07-en', stil: INNE, vem: 'DALE', bild: KABIN_UTAN, rad: { text: 'One.', satt: 'dry and steady, a small nod' } },
+  { namn: '08-tva', stil: INNE, vem: 'PRIYA', bild: KABIN_UTAN, rad: { text: 'Two.', satt: 'precise and kind' } },
+  { namn: '09-tre', stil: INNE, vem: 'LENA', bild: KABIN_UTAN, rad: { text: 'Three!', satt: 'fast and excited' } },
+  { namn: '10-fyra', stil: INNE, vem: 'MARCUS', bild: KABIN_UTAN, rad: { text: 'Four, baby!', satt: 'loud and warm, pointing at the camera' } },
+  { namn: '11-fem', stil: INNE, vem: 'SAM', bild: KABIN_UTAN, rad: { text: 'Five.', satt: 'bright and curious' } },
   { namn: '12-sex', stil: INNE, vem: 'ELI', bild: `${KABIN}, he holds a small handheld camcorder at arm's length and films his own face`,
     rad: { text: 'And six. That\'s me. Behind the camera.', satt: 'quiet and wry, talking to the camcorder like a friend' } },
   { namn: '13-tom', stil: INNE, sek: 5, av: 'TALLY',
-    bild: `${KABIN}, completely empty, nobody there, six seats with loose harness straps, one strap floating in the air, the monitors flicker`,
+    bild: `${KABIN_UTAN}, completely empty, nobody there, six plain grey seats with loose grey harness straps, one strap floating in the air, the monitors flicker`,
     video: 'The camera drifts very slowly across the empty cabin. A loose strap floats. The monitors flicker. Nobody is there.',
     rad: { text: 'and the rest.', satt: 'a faint whisper from nowhere', viska: true } },
   { namn: '14-lena-storm', stil: INNE, vem: 'LENA',
-    bild: 'floating at a large round window of the spaceship, half turned to the camera and pointing outside, through the window Saturn fills the view with a long bright white storm band across its northern half',
+    bild: 'floating inside the cabin, half turned to the camera, a small round porthole in the white wall just behind her shoulder, she points back at it, through the porthole Saturn with a long bright white storm band across its northern half, her whole body clearly inside the cabin in front of the wall',
     rad: { text: "That's the storm. Biggest one in twenty years. And it's still growing.", satt: 'fast and excited, pointing at the window, then turning to the camera, eyes wide with wonder' } },
   { namn: '15-rostlinjen', stil: JORD, sek: 5,
     bild: 'a 2011 TV phone-vote call center at night, rows of young operators with telephone headsets at desks with landline phones and boxy monitors, a big wall screen shows Saturn',
     video: 'Operators answer ringing phones and type fast, the camera slowly tracks along the row of desks.',
     ljud: 'many telephones ringing, keyboards clicking, a busy murmur of voices, no clear words, no music' },
   { namn: '16-enceladus', stil: UTE, sek: 6,
-    bild: `the small white icy moon Enceladus backlit by the distant sun, tall glittering jets of ice spray shooting from its south pole into space, Saturn's rings behind, ${SKEPP} small, passing through the edge of the plume`,
-    video: 'The spaceship slowly flies through the glittering spray, ice crystals sparkle in the sunlight.',
+    bild: `the small white icy moon Enceladus filling the left half of the frame, backlit by the distant sun, glittering jets of ice spray erupting from long blue cracks at its south pole into space, the spray comes from the moon itself, ${SKEPP} small and far away on the right, Saturn's thin rings behind`,
+    video: 'The jets of ice spray rise slowly from the moon and glitter in the sunlight, the small distant spaceship drifts slowly toward the plume.',
     ljud: 'a soft hiss of ice crystals on metal, a low rumble, no music, no speech' },
   { namn: '17-marcus', stil: INNE, vem: 'MARCUS',
-    bild: 'alone in a tiny padded confession booth on the spaceship, a single soft lamp, a small camera lens in front of him, dark behind',
+    bild: 'alone in a tiny padded confession booth on the spaceship, a single soft lamp, dark behind, looking straight into the lens, no camera visible in the frame',
     rad: { text: 'Is it weird that I miss my dog breathing? Like, just the sound of it.', satt: 'quiet and vulnerable, looking down, then straight into the camera' } },
   { namn: '18-sam', stil: INNE, vem: 'SAM',
     bild: 'alone in a tiny padded confession booth on the spaceship, a single soft lamp, holding up the back of her hand with blue ink scribbles to the camera',
     rad: { text: 'Everybody keeps saying Tuesday. It was Tuesday yesterday.', satt: 'uneasy and frowning, holding up her hand, glancing over her shoulder' } },
   { namn: '19-hexagon', stil: UTE, sek: 7,
-    bild: `looking straight down at Saturn's north pole, a giant six-sided hexagon-shaped jet stream with a dark swirling vortex in the center, the small silhouette of ${SKEPP} crossing far above`,
-    video: 'The hexagon slowly turns, clouds stream along its straight edges, the vortex swirls, the spaceship slowly crosses above.',
+    bild: `a real probe photograph looking straight down at Saturn's north pole: the planet's cloud tops fill the whole frame, a huge six-sided hexagon-shaped band of clouds with straight edges around the pole, a dark swirling hurricane eye at the very center, muted blue-grey and gold colours, no rings in the frame, the tiny dark silhouette of ${SKEPP} near the top edge`,
+    video: 'The clouds stream slowly along the straight edges of the hexagon, the dark eye at the center swirls, the tiny spaceship drifts slowly across the top.',
     ljud: 'a deep low rumble and a faint radio ticking like a slow clock, no music, no speech' },
 ];
 
@@ -181,7 +183,8 @@ async function video(tg, seed) {
   fs.copyFileSync(path.join(UT, tg.namn + '.png'), path.join(IN89, 'saturn-' + tg.namn + '.png'));
   const lasRost = !!(tg.rad && tg.vem); // röst utan kropp (13-tom) läggs på i klippet; LTX gör rummets ljud
   const sig1 = '1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0', sig2 = '0.85, 0.7250, 0.4219, 0.0';
-  const NEG = 'cartoon, anime, 3d render, video game, blurry, low quality, frozen face, subtitles, text, watermark, logo, deformed face, extra fingers, morphing, music';
+  const NEG0 = 'cartoon, anime, 3d render, video game, blurry, low quality, frozen face, subtitles, text, watermark, logo, deformed face, extra fingers, morphing, music, camera in frame, camcorder, tripod, flag, patch, logo on clothes, person merging with window';
+  const NEG = tg.vem === 'ELI' ? NEG0.replace('camera in frame, camcorder, tripod, ', '') : NEG0;
   const g = {
     1: { class_type: 'UNETLoader', inputs: { unet_name: 'ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors', weight_dtype: 'default' } },
     2: { class_type: 'CLIPLoader', inputs: { clip_name: 'gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors', type: 'ltxv', device: 'default' } },
@@ -230,6 +233,31 @@ async function video(tg, seed) {
   if (ljud[0]) fs.writeFileSync(path.join(UT, tg.namn + '-ltx.flac'), await hamta(H89, ljud[0]));
 }
 
+// ── läppsynk ─────────────────────────────────────────────────────────────────────────────────────────────
+// LTX rör munnen efter sitt eget avkodade ljud (<namn>-ltx.flac), och det ligger inte exakt där vi lade rösten:
+// i provet 13 dec låg det 20–60 ms före den rena rösten i klippet (Carl: «ljudet är lite mini mini off»).
+// Mät förskjutningen med korskorrelation av energikurvorna (10 ms-steg) och flytta rösten dit.
+function energi(fil, extraAf) {
+  const af = ['aformat=channel_layouts=mono', extraAf].filter(Boolean).join(',');
+  const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', fil, '-af', af, '-ac', '1', '-ar', '8000', '-f', 'f32le', '-'], { maxBuffer: 1 << 28 });
+  const x = new Float32Array(raw.buffer, raw.byteOffset, raw.length >> 2), h = 80, n = Math.floor(x.length / h), e = new Float64Array(n);
+  for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < h; j++) s += x[i * h + j] ** 2; e[i] = Math.sqrt(s / h); }
+  const m = e.reduce((a, b) => a + b, 0) / (n || 1); return e.map((v) => v - m);
+}
+// ms som LTX-ljudet ligger efter rösten (negativt = före). 0 om det inte går att mäta säkert.
+function lappsynk(tg, foreMs) {
+  const ltx = path.join(UT, tg.namn + '-ltx.flac'); if (!fs.existsSync(ltx)) return 0;
+  const a = energi(ltx), b = energi(path.join(ROSTUT, tg.namn + '.wav'), `adelay=${foreMs}:all=1`);
+  const m = Math.min(a.length, b.length); let bast = 0, bastV = -Infinity, na = 0, nb = 0;
+  for (let i = 0; i < m; i++) { na += a[i] ** 2; nb += b[i] ** 2; }
+  for (let k = -15; k <= 15; k++) {
+    let s = 0; for (let j = Math.max(0, -k); j < m - Math.max(0, k); j++) s += a[j + k] * b[j];
+    if (s > bastV) { bastV = s; bast = k; }
+  }
+  const korr = bastV / Math.sqrt(na * nb || 1);
+  return korr > 0.6 ? bast * 10 : 0;
+}
+
 // ── klipp ────────────────────────────────────────────────────────────────────────────────────────────────
 // Ljudet: repliken (ren Orpheus-röst; i lur = radiofilter, viskning = tyst med eko) ovanpå LTX:s eget ljud.
 function klipp(tg) {
@@ -242,9 +270,13 @@ function klipp(tg) {
     inn.push('-i', path.join(ROSTUT, tg.namn + '.wav')); const i = inn.filter((x) => x === '-i').length - 1;
     const fx = tg.rad.radio ? 'highpass=f=300,lowpass=f=3400,acompressor=threshold=0.1:ratio=6,volume=1.6'
       : tg.rad.viska ? 'volume=0.55,aecho=0.8:0.7:120|260:0.35|0.2,lowpass=f=5000' : 'volume=1.2';
-    fg.push(`[${i}:a]aresample=48000,aformat=channel_layouts=stereo,${fx},adelay=${Math.round(fore * 1000)}:all=1[r]`); mix.push('[r]');
+    const foreMs = Math.round(fore * 1000), synk = tg.vem ? lappsynk(tg, foreMs) : 0;
+    if (synk) console.log(`${tg.namn}: rösten flyttas ${synk > 0 ? '+' : ''}${synk} ms till munnen`);
+    fg.push(`[${i}:a]aresample=48000,aformat=channel_layouts=stereo,${fx},adelay=${Math.max(0, foreMs + synk)}:all=1[r]`); mix.push('[r]');
   }
-  const ljud = mix.length ? `${fg.join(';')};${mix.join('')}amix=inputs=${mix.length}:normalize=0,apad,atrim=0:${sek.toFixed(3)}[a]` : `anullsrc=r=48000:cl=stereo,atrim=0:${sek.toFixed(3)}[a]`;
+  // jämn ljudnivå mellan tagningarna (provet 13 dec: -15 till -49 LUFS): repliker -19, miljöljud -26
+  const niva = tg.rad && tg.vem ? -19 : -26;
+  const ljud = mix.length ? `${fg.join(';')};${mix.join('')}amix=inputs=${mix.length}:normalize=0,apad,atrim=0:${sek.toFixed(3)},loudnorm=I=${niva}:TP=-2:LRA=11,aresample=48000,apad,atrim=0:${sek.toFixed(3)}[a]` : `anullsrc=r=48000:cl=stereo,atrim=0:${sek.toFixed(3)}[a]`;
   ff(...inn, '-filter_complex', ljud, '-map', '0:v', '-map', '[a]', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '16', '-r', String(FPS), '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', path.join(UT, tg.namn + '.mp4'));
   return true;
 }
