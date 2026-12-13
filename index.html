@@ -3,21 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#07090c">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://stats.8bitcat.io https://8bitcat.github.io https://api.github.com; font-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="theme-color" content="#0b0a12">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="description" content="2011 Saturn Incident – a signal from the rings. A found-footage horror game.">
+<meta name="description" content="2011 Saturn Incident – restore the unaired tapes of a 2011 reality show that sent six people to Saturn. Log every face. A found-footage horror game.">
 <title>2011 Saturn Incident</title>
+<link rel="icon" href="css/ikon-512.png">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div id="app">
   <header id="top">
-    <div class="brand">FDR<span>//</span>READ</div>
-    <div class="file" id="topfile">S2011_RING.bin</div>
+    <div class="brand"><i class="rec"></i>MERIDIAN<span>DAILIES</span></div>
+    <div class="file" id="topfile">SIX TO SATURN · S01</div>
     <div class="clock" id="clock"></div>
   </header>
   <main id="view"></main>
+  <nav id="tabs" hidden>
+    <button data-tab="reels" class="on"><i>⏏</i>REELS</button>
+    <button data-tab="thread"><i>☰</i>THREAD<b id="badge" hidden></b></button>
+    <button data-tab="files"><i>▤</i>FILES</button>
+    <button data-tab="crew"><i>☺</i>CREW</button>
+    <button data-tab="settings"><i>⚙</i>SETUP</button>
+  </nav>
+  <section id="overlay" hidden></section>
 </div>
+<script src="js/stats8.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
