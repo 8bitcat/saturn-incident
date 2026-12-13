@@ -77,5 +77,10 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<!-- ITMS-90683: background-runner länkar CoreLocation; appen frågar aldrig efter platsen. -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>The game does not use your location.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>The game does not use your location.</string>
 </dict>
 </plist>

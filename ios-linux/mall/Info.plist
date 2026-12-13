@@ -59,5 +59,11 @@
 	<false/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<!-- Krävs av Apple (ITMS-90683, Jupiter 10 dec) eftersom @capacitor/background-runner länkar CoreLocation.
+	     Appen frågar aldrig efter platsen, så texten visas aldrig. -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>The game does not use your location.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>The game does not use your location.</string>
 </dict>
 </plist>
