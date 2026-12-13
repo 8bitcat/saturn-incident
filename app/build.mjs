@@ -7,12 +7,14 @@ import { fileURLToPath } from 'url';
 const APP = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(APP, '..'), WWW = path.join(APP, 'www');
 fs.rmSync(WWW, { recursive: true, force: true });
 fs.mkdirSync(WWW, { recursive: true });
-for (const f of ['index.html', 'css', 'js']) {
+for (const f of ['index.html', 'privacy.html', 'css', 'js', 'img']) {
   if (!fs.existsSync(path.join(ROOT, f))) throw new Error(`saknas i spelet: ${f}`);
   fs.cpSync(path.join(ROOT, f), path.join(WWW, f), { recursive: true });
 }
-// mappar som kommer när spelet växer (ljud, filmer) tas med om de finns
-for (const f of ['audio', 'film']) if (fs.existsSync(path.join(ROOT, f))) fs.cpSync(path.join(ROOT, f), path.join(WWW, f), { recursive: true });
+// filmerna till rullarna (film/del/<tagning>.mp4 + tider.json) och ljud om det kommer – tas med om de finns
+for (const f of ['film', 'audio']) if (fs.existsSync(path.join(ROOT, f))) fs.cpSync(path.join(ROOT, f), path.join(WWW, f), { recursive: true });
+// bakgrundskollen för släppnotiserna (capacitor.config.json → BackgroundRunner.src)
+fs.cpSync(path.join(APP, 'runners'), path.join(WWW, 'runners'), { recursive: true });
 const html = fs.readFileSync(path.join(WWW, 'index.html'), 'utf8');
 if (/(src|href)="https?:\/\//.test(html)) throw new Error('index.html hämtar något utifrån');
 const antal = (function n(d) { let k = 0; for (const e of fs.readdirSync(d, { withFileTypes: true })) k += e.isDirectory() ? n(path.join(d, e.name)) : 1; return k; })(WWW);

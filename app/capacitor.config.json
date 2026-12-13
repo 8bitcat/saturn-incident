@@ -2,7 +2,7 @@
   "appId": "io.eightbitcat.saturnincident",
   "appName": "2011 Saturn Incident",
   "webDir": "www",
-  "backgroundColor": "#07090c",
+  "backgroundColor": "#0b0a12",
   "ios": {
     "contentInset": "never",
     "scrollEnabled": false,
@@ -19,6 +19,17 @@
       "resetWhenUpdate": true,
       "autoDeleteFailed": true,
       "autoDeletePrevious": true
+    },
+    "BackgroundRunner": {
+      "label": "io.eightbitcat.saturn.kolla",
+      "src": "runners/kolla.js",
+      "event": "kolla",
+      "repeat": true,
+      "interval": 240,
+      "autoStart": true
+    },
+    "LocalNotifications": {
+      "iconColor": "#ff4fb0"
     }
   }
 }
