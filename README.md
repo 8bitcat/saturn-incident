@@ -17,7 +17,11 @@ Play: https://8bitcat.github.io/saturn-incident/
 ```
 node tools/serve.mjs 8942       # http://localhost:8942
 node tools/ikon.mjs             # app icon + splash (server must be running)
+node tools/play-test.mjs        # playtest reels 1–8 in Chromium (PORT=8951 for another port)
 ```
+Reels 5–8 ship in the app already and open by date (`RULLE5` in `js/config.js`, one a week).
+On a local server only: `?alla=1` opens every written reel before its date, `?nu=2026-12-22T19:00:00Z`
+fakes the clock, `?paid=1` skips the season pass, `?pz=7` / `?reel=7` open a puzzle / reel.
 
 ## Release (web + app, no new App Store build)
 ```

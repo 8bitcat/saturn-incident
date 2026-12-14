@@ -132,7 +132,7 @@ export class Feed {
       o.strokeStyle = '#3ff0ff'; o.lineWidth = 1.2 * u; o.beginPath(); o.ellipse(x, y, 10 * u, 3 * u, -0.3, 0, 7); o.stroke();
       o.globalAlpha = 1; o.font = f(5.5); o.fillStyle = '#fff'; o.fillText('BW', x - 3.6 * u, y - 2.8 * u);
     }
-    if (this.look === 'broadcast') { o.globalAlpha = 0.8; txt('BRIGHTWAVE · BROADCAST MASTER', cw / 2 - 52 * u, 6 * u, '#ff9fd4', 5.5); o.globalAlpha = 1; }
+    if (this.look === 'broadcast') { o.globalAlpha = 0.8; txt('BRIGHTWAVE · BROADCAST MASTER', 44 * u, 6.5 * u, '#ff9fd4', 5); o.globalAlpha = 1; }
     if (this.etikett) txt(this.etikett, cw / 2 - o.measureText(this.etikett).width / 2, ch - 15 * u, '#ffd1ec', 6.5);
   }
 }
