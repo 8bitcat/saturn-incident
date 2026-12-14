@@ -1,6 +1,8 @@
 // Bilden på banden: ritas i låg upplösning (240×135) med enkla former, sedan dither, färgblödning, trackingstörningar
 // och videobandspelarens text ovanpå (PLAY ▶, ● REC, bandets tidkod, datumstämpeln) – en VHS-kopia av en realityserie
-// från 2011. Scener (story.js SC): studio, kontroll, kabin, fonster, bikt, ringar, rum, tom, black.
+// från 2011. Scener (story.js SC): studio, kontroll, kabin, fonster, bikt, ringar, rum, tom, kojer, saturnus, black.
+// feed.look = 'broadcast' ger belöningen för alla åtta bandetiketter (E3): BRIGHTWAVE:s sändningsgradering – rosa/lila
+// färgton, en trackinglinje som alltid rullar och sändarloggan i hörnet. Bara utseende.
 //   feed.setScene({ s: 'kabin', folk: ['DALE', 'SAM'] })   feed.fx('tracking', 0.6)   feed.positions() → var ansiktena är
 // Personerna skiljs åt med färgen ur CREW.col (tröjan) och siluetten (frisyr, längd, axlar). Glömda personer (LOG) ritas
 // som grått brus utan färg. saturnDisc/dither/stjarnor används också av startskärmen och tools/ikon.mjs.
@@ -16,7 +18,7 @@ export class Feed {
     this.g = this.lo.getContext('2d', { willReadFrequently: true });
     this.scene = { s: 'black' }; this.t = 0; this.glitch = 0; this.track = 0; this.rew = 0; this.dark = 0; this.flash = 0;
     this.staticBase = 0.05; this.tc = ''; this.datum = ''; this.osd = true; this.frozen = false; this.speaker = null;
-    this.glomda = new Set(); this.playVisas = 2.5; this.running = false; this.etikett = '';
+    this.glomda = new Set(); this.playVisas = 2.5; this.running = false; this.etikett = ''; this.look = 'standard';
     this.stars = Array.from({ length: 80 }, () => [Math.random() * W, Math.random() * H, Math.random()]);
   }
   start() { if (this.running) return; this.running = true; let last = performance.now(); const loop = (now) => { if (!this.running) return; const dt = Math.min(0.1, (now - last) / 1000); last = now; this.steg(dt); this.draw(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
@@ -64,13 +66,14 @@ export class Feed {
   post() {
     const g = this.g, img = g.getImageData(0, 0, W, H), d = img.data, t = performance.now() / 1000;
     const st = this.staticBase + this.glitch * 0.25 + this.track * 0.12 + this.flash * 0.3, lv = 6, dk = 1 - this.dark;
+    const bw = this.look === 'broadcast', kr = bw ? 1.1 : 1, kg = bw ? 0.9 : 1, kb = bw ? 1.14 : 1;
     // färgblödning: röd kanal smetas en pixel åt höger (VHS har dålig färgupplösning)
     for (let y = 0; y < H; y++) for (let x = W - 1; x > 0; x--) { const i = (y * W + x) * 4; d[i] = d[i] * 0.45 + d[i - 4] * 0.55; }
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const i = (y * W + x) * 4, b = BAYER[(y & 3) * 4 + (x & 3)] / lv, nz = (Math.random() - 0.5) * st;
         // svarta lyfts lite och färgerna blir mjölkiga – som en andra generationens kopia
-        const r = (d[i] / 255 * 0.9 + 0.035 + nz) * dk + this.flash * 0.5, gg = (d[i + 1] / 255 * 0.9 + 0.03 + nz) * dk + this.flash * 0.5, bb = (d[i + 2] / 255 * 0.88 + 0.05 + nz) * dk + this.flash * 0.5;
+        const r = (d[i] / 255 * 0.9 * kr + 0.035 + nz) * dk + this.flash * 0.5, gg = (d[i + 1] / 255 * 0.9 * kg + 0.03 + nz) * dk + this.flash * 0.5, bb = (d[i + 2] / 255 * 0.88 * kb + 0.05 + nz) * dk + this.flash * 0.5;
         d[i] = Math.round(Math.min(1, Math.max(0, r + b)) * (lv - 1)) / (lv - 1) * 255;
         d[i + 1] = Math.round(Math.min(1, Math.max(0, gg + b)) * (lv - 1)) / (lv - 1) * 255;
         d[i + 2] = Math.round(Math.min(1, Math.max(0, bb + b)) * (lv - 1)) / (lv - 1) * 255;
@@ -86,6 +89,8 @@ export class Feed {
       const yc = Math.floor((1 - ((t * 0.7) % 1)) * (H + 30)) - 15, hh = 4 + Math.floor(this.track * 16);
       for (let y = yc; y < yc + hh; y++) skjut(y, Math.round((Math.random() - 0.3) * 14 * this.track), 0.25 * this.track);
     }
+    // sändningsutseendet: en tunn trackinglinje rullar alltid neråt genom bilden
+    if (bw) { const y0 = Math.floor(((t * 0.23) % 1) * (H + 8)) - 4; for (let y = y0; y < y0 + 2; y++) skjut(y, 2, 0.12); }
     // pausbilden: två brusränder som står still
     if (this.frozen) for (const y0 of [Math.floor(H * 0.31), Math.floor(H * 0.77)]) for (let y = y0; y < y0 + 2; y++) skjut(y, 3, 0.5);
     // spolning: hela bilden skär sig i band
@@ -127,11 +132,12 @@ export class Feed {
       o.strokeStyle = '#3ff0ff'; o.lineWidth = 1.2 * u; o.beginPath(); o.ellipse(x, y, 10 * u, 3 * u, -0.3, 0, 7); o.stroke();
       o.globalAlpha = 1; o.font = f(5.5); o.fillStyle = '#fff'; o.fillText('BW', x - 3.6 * u, y - 2.8 * u);
     }
+    if (this.look === 'broadcast') { o.globalAlpha = 0.8; txt('BRIGHTWAVE · BROADCAST MASTER', cw / 2 - 52 * u, 6 * u, '#ff9fd4', 5.5); o.globalAlpha = 1; }
     if (this.etikett) txt(this.etikett, cw / 2 - o.measureText(this.etikett).width / 2, ch - 15 * u, '#ffd1ec', 6.5);
   }
 }
-const HAND = new Set(['kabin', 'fonster', 'tom']);        // handkamera: gungar
-const KAMERA = new Set(['kabin', 'fonster', 'bikt', 'ringar', 'tom', 'saturnus']);   // Elis kameror ombord: REC + datumstämpel
+const HAND = new Set(['kabin', 'fonster', 'tom', 'kojer']);        // handkamera: gungar
+const KAMERA = new Set(['kabin', 'fonster', 'bikt', 'ringar', 'tom', 'saturnus', 'kojer']);   // Elis kameror ombord: REC + datumstämpel
 
 // ---------- var personerna står i varje scen (samma för ritningen och för LOG-trycken) ----------
 function layout(s) {
@@ -147,6 +153,8 @@ function layout(s) {
     return folk.map((w, i) => ({ who: w, x: n === 1 ? 168 : 66 + (i * 108) / Math.max(1, n - 1), y: 84 + (i % 2) * 4, sc: 1.1, siluett: true, lang: w === 'MARCUS' ? 4 : 0 }));
   }
   if (s.s === 'bikt') return folk.slice(0, 1).map((w) => ({ who: w, x: 120, y: 54, sc: 1.6, lang: 0 }));
+  // kojerna: den förste står bredvid koj sex (nere till höger) och tar ett steg bakåt när draperiet dras; övriga längre in
+  if (s.s === 'kojer') return folk.map((w, i) => ({ who: w, x: i ? 86 - (i - 1) * 44 : 138 - (s.dorr || 0) * 8, y: 72 + (i % 2) * 3, sc: 0.95, lang: w === 'MARCUS' ? 4 : w === 'DALE' ? 1 : 0 }));
   return [];
 }
 
@@ -337,6 +345,44 @@ const SCENES = {
     folkRitas(g, s, t, f);
   },
 
+  // kojerna: sex kojer i två våningar längs väggen, draperier, muggstället med sex muggar. Koj sex (nere till höger) är
+  // «förråd»: draperiet dras undan med s.dorr (0–1) och bakom ligger en bäddad säng med något skrivet på kudden.
+  kojer(g, s, t, f) {
+    const fl = Math.random() < 0.012 ? 0.75 : 1, k = Math.max(0, Math.min(1, s.dorr || 0));
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, rgb([88, 84, 76], fl)); gr.addColorStop(0.6, rgb([132, 124, 108], fl)); gr.addColorStop(1, rgb([60, 56, 52]));
+    g.fillStyle = gr; g.fillRect(-4, -4, W + 8, H + 8);
+    // muggstället: sex muggar, en av dem oanvänd
+    g.fillStyle = rgb([70, 66, 60]); g.fillRect(8, 12, 50, 2);
+    ['#e8c27a', '#8fd3c8', '#ff9e7a', '#ffcf4a', '#9ec3ff', '#d0d0d0'].forEach((c, i) => { g.fillStyle = c; g.fillRect(10 + i * 8, 5, 5, 7); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(15 + i * 8, 7, 1, 3); });
+    // kojerna
+    const KX = [70, 128, 186], KY = [8, 46];
+    for (let rad = 0; rad < 2; rad++) for (let i = 0; i < 3; i++) {
+      const x = KX[i] - 26, y = KY[rad], nr = rad * 3 + i + 1;
+      g.fillStyle = rgb([176, 168, 150]); g.fillRect(x - 3, y - 2, 58, 36);
+      g.fillStyle = rgb([34, 32, 36]); g.fillRect(x, y, 52, 31);
+      g.fillStyle = rgb([200, 196, 184]); g.fillRect(x + 2, y + 22, 48, 6);   // madrassen
+      if (nr < 6) {
+        // använda kojer: skrynklig filt, en kudde, draperiet halvt draget
+        g.fillStyle = ['#6a7aa0', '#8a6a5a', '#5a7a6a', '#7a5a80', '#7a7a5a'][nr - 1]; g.fillRect(x + 14, y + 18, 36, 7); g.fillRect(x + 20, y + 15, 14, 4);
+        g.fillStyle = '#e8e4da'; g.fillRect(x + 4, y + 17, 10, 5);
+        g.fillStyle = rgb([92, 104, 128]); g.fillRect(x, y, 14 + (nr * 7) % 12, 31);
+      } else {
+        // koj sex: bäddad med sjukhushörn, kudden med text i blått bläck
+        g.fillStyle = '#d8d4cc'; g.fillRect(x + 14, y + 19, 36, 6); g.fillStyle = '#b8b4ac'; g.fillRect(x + 14, y + 19, 36, 1);
+        g.fillStyle = '#f2efe6'; g.fillRect(x + 3, y + 15, 12, 8);
+        g.fillStyle = '#2a3a9a'; for (let l = 0; l < 3; l++) g.fillRect(x + 4, y + 16 + l * 2, 4 + ((l * 5) % 7), 1);
+        // draperiet: täcker allt när dorr = 0
+        const dw = Math.round(52 * (1 - k));
+        g.fillStyle = rgb([92, 104, 128]); g.fillRect(x + 52 - dw, y, dw, 31);
+        g.fillStyle = rgb([70, 80, 100]); for (let v = x + 52 - dw + 3; v < x + 52; v += 6) g.fillRect(v, y, 1, 31);
+      }
+      g.fillStyle = rgb([60, 58, 52]); g.font = 'bold 5px Arial, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(String(nr), x + 46, y + 1);
+    }
+    g.fillStyle = `rgba(255,250,235,${0.6 * fl})`; g.fillRect(60, 1, 120, 1);
+    g.fillStyle = rgb([48, 46, 44]); g.fillRect(-4, 112, W + 8, 30);
+    folkRitas(g, s, t, f);
+  },
+
   // ringplanet utifrån: ringarna från kanten som ett tunt ljust band, gruset susar förbi, ekrarna på ringarna
   ringar(g, s, t, f) {
     starfield(g, f, t);
@@ -396,6 +442,23 @@ export function portratt(cv, who, glomd = false, t = 0) {
   g.fillStyle = gr; g.fillRect(0, 0, N, N);
   figur(g, who, 24, 22, 1.35, t, { glomd, stilla: true });
   if (glomd) { const img = g.getImageData(0, 0, N, N), d = img.data; for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 200; d[i] = d[i + 1] = d[i + 2] = (d[i] + v) / 2; } g.putImageData(img, 0, 0); }
+  dither(g, N);
+  const o = cv.getContext('2d'); cv.width = N * 3; cv.height = N * 3; o.imageSmoothingEnabled = false; o.drawImage(lo, 0, 0, N * 3, N * 3);
+  o.fillStyle = 'rgba(0,0,0,0.22)'; for (let y = 0; y < N * 3; y += 4) o.fillRect(0, y, N * 3, 1.5);
+}
+
+// ---------- Tallyns kort på CREW-skärmen (E2): inget ansikte, bara brus och streck i femgrupper ----------
+export function tallyPortratt(cv, t = 0) {
+  const N = 48, lo = document.createElement('canvas'); lo.width = N; lo.height = N; const g = lo.getContext('2d');
+  const img = g.createImageData(N, N), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const v = 20 + Math.random() * 120; d[i] = v; d[i + 1] = v; d[i + 2] = v + 10; d[i + 3] = 255; }
+  g.putImageData(img, 0, 0);
+  g.strokeStyle = '#f4f1e8'; g.lineWidth = 1;
+  for (let grp = 0; grp < 6; grp++) {
+    const x0 = 4 + (grp % 3) * 15, y0 = 8 + Math.floor(grp / 3) * 20;
+    for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(x0 + k * 3 + 0.5, y0); g.lineTo(x0 + k * 3 + 0.5 + Math.sin(t + grp + k) * 0.4, y0 + 12); g.stroke(); }
+    g.beginPath(); g.moveTo(x0 - 1, y0 + 10); g.lineTo(x0 + 11, y0 + 2); g.stroke();
+  }
   dither(g, N);
   const o = cv.getContext('2d'); cv.width = N * 3; cv.height = N * 3; o.imageSmoothingEnabled = false; o.drawImage(lo, 0, 0, N * 3, N * 3);
   o.fillStyle = 'rgba(0,0,0,0.22)'; for (let y = 0; y < N * 3; y += 4) o.fillRect(0, y, N * 3, 1.5);

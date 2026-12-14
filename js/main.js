@@ -2,7 +2,7 @@
 // (CREW), uppspelningen, LOG-mekaniken, minispelen, köpet, notiserna, betygsfrågan, «Fler spel» och statistiken.
 // Berättelsen ligger i story.js (STORY.md). Utseendet är VHS-band och realityserie 2011 – inte Jupiters radio.
 // All text går genom t() (js/i18n.js). Spelets texter är engelska.
-import { VERSION, SHARE_URL, SAVE_KEY, APP_ID, slappDatum } from './config.js';
+import { VERSION, SHARE_URL, SAVE_KEY, APP_ID, slappDatum, slappt, nu } from './config.js';
 import { t } from './i18n.js';
 import { REELS, COMING, INTRO_POSTS, DOCS, CREW, SIX } from './story.js';
 import { Feed, portratt } from './feed.js';
@@ -176,11 +176,16 @@ function askHandle() {
 // ---------- rullarna ----------
 function reelState(r) {
   if (S.played[r.id]) return 'done';
+  if (!slappt(r.id)) return 'coming';   // skriven men inte sänd än: «NEXT EPISODE» med nedräkning
   if (S.decoded[r.id]) return 'ready';
   const prev = REELS[REELS.indexOf(r) - 1];
   return !prev || S.played[prev.id] ? 'next' : 'locked';
 }
 const nextReel = () => REELS.find((r) => ['next', 'ready'].includes(reelState(r)));
+// rullarna som inte är sända än, i ordning: skrivna rullar före sitt datum + teasers (COMING har titel och teaser för 5–12)
+const kommande = () => COMING.filter((c) => !REEL(c.id) || reelState(REEL(c.id)) === 'coming');
+const nastaAvsnitt = () => kommande()[0];
+const ANTAL = new Set([...REELS, ...COMING].map((r) => r.id)).size;
 function nedrakning(ms) {
   if (ms <= 0) return t('UPLOADING…');
   const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1000) % 60;
@@ -192,32 +197,35 @@ let rakna = 0;
 function renderReels() {
   clearInterval(rakna);
   const nDone = REELS.filter((r) => S.played[r.id]).length, g = glomda();
-  view.innerHTML = `<div class="sec-h"><span>MERIDIAN DAILIES</span><b>${esc(t('{0}/{1} RESTORED', nDone, REELS.length + COMING.length))}</b></div>
+  view.innerHTML = `<div class="sec-h"><span>MERIDIAN DAILIES</span><b>${esc(t('{0}/{1} RESTORED', nDone, ANTAL))}</b></div>
     <div class="reelinfo">${esc(t('Raw, unaired footage from SIX TO SATURN (Brightwave, 2011). Cancelled after six episodes "for technical reasons".'))}<br><span class="onTape">${esc(t('FACES ON TAPE'))} <b>${6 - g.size}/6</b></span> <span class="loop">LOOP 2,077</span></div>
     <div id="reels"></div>`;
   const box = $('#reels');
   for (const r of REELS) {
+    if (reelState(r) === 'coming') continue;
     const st = reelState(r), paid = K.last(r.id) && st !== 'done' && st !== 'locked', miss = st === 'done' ? saknasPa(r) : [];
     const label = paid ? '🔒 ' + t('SEASON PASS') : { done: '▶ ' + t('REPLAY'), ready: '▶ ' + t('PLAY'), next: '◉ ' + t('RESTORE'), locked: t('NOT YET') }[st];
     // bandetiketten: antalet i besättningen, inte rullens nummer (se tråden: «MERIDIAN – 6», på rulle 1 med en 7:a under)
-    const etikett = r.id === 1 && S.played[2] ? 'MERIDIAN – <s>7</s>6' : 'MERIDIAN – 6';
+    // från rulle 5: «MERIDIAN – 5», samma penna, en annan hand (tapehead_99 i tråden efter rulle 4)
+    const etikett = r.id === 1 && S.played[2] ? 'MERIDIAN – <s>7</s>6' : r.id >= 5 ? 'MERIDIAN – 5' : 'MERIDIAN – 6';
     const b = el('button', `tape ${st}${paid ? ' paid' : ''}`, `<div class="spine"><span>REEL</span><b>${pad(r.id)}</b></div>
-      <div class="lbl"><div class="hand">${etikett}</div><div class="ttl">${esc(t(r.title))}</div><small>${esc(r.ep)} · ${esc(r.date)}</small>
+      <div class="lbl"><div class="hand${r.id >= 5 ? ' alt' : ''}">${etikett}</div><div class="ttl">${esc(t(r.title))}</div><small>${esc(r.ep)} · ${esc(r.date)}</small>
       ${miss.length ? `<div class="miss">${esc(t('{0} FACE NOT ON TAPE · REPLAY', miss.length))}</div>` : ''}</div>
       <div class="st">${esc(label)}</div>`);
     b.onclick = () => { A.initAudio(); A.knapp(); openReel(r, b); };
     box.append(b);
   }
   // nästa avsnitt: släpps en i veckan, med nedräkning
-  for (const c of COMING) {
-    const ms = slappDatum(c.id) - Date.now(), forst = c === COMING[0];
+  const kom = kommande();
+  for (const c of kom) {
+    const ms = slappDatum(c.id) - nu(), forst = c === kom[0];
     const b = el('button', 'tape coming' + (forst ? ' first' : ''), `<div class="spine"><span>REEL</span><b>${pad(c.id)}</b></div>
       <div class="lbl"><div class="hand alt">MERIDIAN – ${S.played[4] ? '5' : '▒'}</div><div class="ttl">${forst ? `<span class="nexttag">${esc(t('NEXT EPISODE'))}</span> ` : ''}${esc(t(c.title))}</div><small>${esc(sub(t(c.teaser)))}</small></div>
       <div class="st"><span class="cd" data-id="${c.id}">${esc(nedrakning(ms))}</span></div>`);
     b.onclick = () => { A.knapp(); b.classList.add('shake'); setTimeout(() => b.classList.remove('shake'), 300); };
     box.append(b);
   }
-  rakna = setInterval(() => { if (tab !== 'reels' || !$('#reels')) return clearInterval(rakna); document.querySelectorAll('.cd').forEach((x) => { x.textContent = nedrakning(slappDatum(+x.dataset.id) - Date.now()); }); }, 1000);
+  rakna = setInterval(() => { if (tab !== 'reels' || !$('#reels')) return clearInterval(rakna); document.querySelectorAll('.cd').forEach((x) => { x.textContent = nedrakning(slappDatum(+x.dataset.id) - nu()); if (slappt(+x.dataset.id) && REEL(+x.dataset.id)) { clearInterval(rakna); renderReels(); } }); }, 1000);
 }
 function openReel(r, knappEl) {
   const st = reelState(r);
@@ -283,7 +291,7 @@ async function renderThread() {
   if (my !== threadAnim) return;
   const nx = nextReel();
   if (nx) { const b = el('button', 'vcr big', `<span class="ic">▶</span>${esc(t('RESTORE REEL {0}', pad(nx.id)))}<small>${esc(t(nx.title))}</small>`); b.id = 'threadgo'; b.onclick = () => { A.knapp(true); show('reels'); openReel(nx); }; box.append(b); }
-  else if (S.played[4]) box.append(el('div', 'post sys', `<div class="b">${esc(t('Next reel uploads in {0}.', nedrakning(slappDatum(COMING[0].id) - Date.now())))}</div>`));
+  else if (S.played[4] && nastaAvsnitt()) box.append(el('div', 'post sys', `<div class="b">${esc(t('Next reel uploads in {0}.', nedrakning(slappDatum(nastaAvsnitt().id) - nu())))}</div>`));
   view.scrollTop = view.scrollHeight;
 }
 
@@ -468,8 +476,9 @@ async function play(r) {
       await sleep(readMs);
       feed.speaker = null;
     } else if (e.k === 'note') {
-      const txt = tt(e.text, feed.glomda), up = /^\[uplink: (.*)\]$/.exec(txt);
-      if (up && /VOTE RESULT/.test(up[1])) low.innerHTML = `<div class="vote"><small>BRIGHTWAVE · ${esc(up[1])}</small><b class="rolling">▒▒▒</b></div>`;
+      const txt = tt(e.text, feed.glomda), up = /^\[uplink: (.*)\]$/.exec(txt), promo = /^\[promo: (.*)\]$/.exec(txt);
+      if (promo) { low.innerHTML = `<div class="vote promo"><small>BRIGHTWAVE · ${esc(t('NEXT TIME ON SIX TO SATURN'))}</small><b>${esc(promo[1])}</b></div>`; A.bling(); }
+      else if (up && /VOTE RESULT/.test(up[1])) low.innerHTML = `<div class="vote"><small>BRIGHTWAVE · ${esc(up[1])}</small><b class="rolling">▒▒▒</b></div>`;
       else if (up) { low.innerHTML = `<div class="vote"><small>BRIGHTWAVE · ${esc(t('VOTE RESULT – FOR FUN ONLY'))}</small><b>${esc(up[1])}</b></div>`; A.bling(); }
       else low.innerHTML = `<div class="lt note">${esc(txt)}</div>`;
       line('note', esc(txt));
@@ -500,7 +509,7 @@ async function play(r) {
   bt.onclick = () => { A.knapp(); stopFeed(); ov.hidden = true; ov.innerHTML = ''; ov.className = ''; show('thread'); };
   foot.append(bt);
   if (nx) { const bn = el('button', 'vcr', `<span class="ic">▶</span>${esc(t('NEXT: REEL {0}', pad(nx.id)))}`); bn.id = 'footNext'; bn.onclick = () => { A.knapp(); stopFeed(); show('reels'); openReel(nx); }; foot.append(bn); }
-  else if (S.played[4]) foot.append(el('div', 'nextep', `<small>${esc(t('NEXT EPISODE'))}</small><b>REEL ${pad(COMING[0].id)} · ${esc(t(COMING[0].title))}</b><span>${esc(nedrakning(slappDatum(COMING[0].id) - Date.now()))}</span>`));
+  else if (S.played[4] && nastaAvsnitt()) { const c = nastaAvsnitt(); foot.append(el('div', 'nextep', `<small>${esc(t('NEXT EPISODE'))}</small><b>REEL ${pad(c.id)} · ${esc(t(c.title))}</b><span>${esc(nedrakning(slappDatum(c.id) - nu()))}</span>`)); }
   const bb = el('button', 'vcr', `<span class="ic">⏏</span>${esc(t('BACK TO REELS'))}`); bb.id = 'footReels'; bb.onclick = () => { A.knapp(); stopFeed(); closeOv(); show('reels'); }; foot.append(bb);
   // glada ögonblick: först notisfrågan (en gång, efter första rullen), annars kanske betygsfrågan
   if (forstaGangen && (Q.get('notisruta') === '1' || await NT.kanFraga())) notisRuta(foot);
@@ -585,7 +594,7 @@ void share;
 
 // ---------- test/genvägar: ?reel=2 spelar en rulle, ?pz=3 öppnar ett minispel, ?unlock=all, ?screen=crew ----------
 window.__sat = {
-  get S() { return S; }, glomda: () => [...glomda()], solve: () => curPz && curPz.solve(), pz: () => curPz, REELS, LOGS,
+  get S() { return S; }, get feed() { return feed; }, glomda: () => [...glomda()], solve: () => curPz && curPz.solve(), pz: () => curPz, REELS, LOGS,
   play: (id) => play(REEL(id)), puzzle: (id) => openPuzzle(REEL(id)), paywall, show, notisRuta, opp: false, niva: () => A.niva(),
 };
 if (Q.get('fast') === '1') S.fast = true;
@@ -598,5 +607,5 @@ else boot();
 // rita om bara den vy som faktiskt visas när köpkontrollen svarar
 K.startKop(() => { if (!ov.hidden) return; if (tab === 'reels' && $('#reels')) renderReels(); else if (tab === 'settings' && $('#wipe')) renderSettings(); });
 startaAppuppdatering();
-NT.startaNotiser(() => ({ spelade: REELS.filter((r) => S.played[r.id]).length, tillgangliga: REELS.length }));
+NT.startaNotiser(() => ({ spelade: REELS.filter((r) => S.played[r.id]).length, tillgangliga: REELS.filter((r) => slappt(r.id)).length }));
 console.log('2011 Saturn Incident', VERSION);
