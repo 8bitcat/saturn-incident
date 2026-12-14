@@ -13,6 +13,8 @@ import * as K from './kop.js';
 import * as NT from './notiser.js';
 import { betygOgonblick, betygsattLank } from './betyg.js';
 import { startaAppuppdatering, appinfo, vidAppinfo } from './appuppdatering.js';
+import * as GC from './gc.js';
+import { startaLankar } from './lankar.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -33,8 +35,9 @@ const stat = (h) => { try { globalThis.stats8?.h(h); } catch { /* ok */ } };
 //   bedrifter = { id: tid } (E5, samling.js), premiar = rullen som sågs inom ett dygn från sändningen
 //   oppnat = { rulle: true } (NEW-märket på rulle 5–8 försvinner), annonserad = { rulle: true } («Previously on…»-rutan)
 //   sett = { bedr, etik, vol, tally } – vad spelaren har sett på FILES/CREW (NEW-märkena, E6)
+//   gc = { id: true } bedrifter som Game Center har tagit emot (1.1, js/gc.js)
 const fresh = () => ({ v: 1, handle: '', decoded: {}, played: {}, read: {}, seen: {}, log: {}, missad: {}, aterfunnen: {}, sound: true, music: true, fast: false, runs: 0, sessioner: 0, loggat: false,
-  pussel: {}, etiketter: {}, look: 'standard', bedrifter: {}, premiar: 0, oppnat: {}, annonserad: {}, sett: { bedr: {}, etik: {}, vol: {}, tally: false } });
+  pussel: {}, etiketter: {}, look: 'standard', bedrifter: {}, premiar: 0, oppnat: {}, annonserad: {}, sett: { bedr: {}, etik: {}, vol: {}, tally: false }, gc: {} });
 let S;
 let fanns = false;
 try { const r = localStorage.getItem(SAVE_KEY); const j = JSON.parse(r || 'null'); fanns = !!j?.handle; S = { ...fresh(), ...(j && j.v ? j : {}) }; S.sett = { ...fresh().sett, ...(S.sett || {}) }; } catch { S = fresh(); }
@@ -120,7 +123,7 @@ function kollaBedrifter(tyst = false) {
   const nya = ACHIEVEMENTS.filter((a) => !S.bedrifter[a.id] && a.ok(c));
   if (!nya.length) return nya;
   for (const a of nya) { S.bedrifter[a.id] = Date.now(); if (!tyst) toast('★ ' + t('ACHIEVEMENT UNLOCKED'), t(a.title)); }
-  save(); updateBadge();
+  save(); updateBadge(); GC.synka(S, save);
   return nya;
 }
 // NEW på flikarna: en ny rulle är sänd men inte öppnad, nya bedrifter/etiketter, Tallyns kort eller nya frivilliga
@@ -362,7 +365,8 @@ function renderFiles() {
     <div class="reelinfo">${esc(nE >= LABELS.length ? t('All eight found. Reward unlocked: the BRIGHTWAVE BROADCAST look – switch it on in SETUP.') : t('Every reel hides one tape label somewhere in the picture. Tap it when you see it. Find all eight for a reward.'))}</div><div id="etiketter"></div>
     <div class="sec-h"><span>${esc(t('FOUND IN THE CANISTERS'))}</span><b>${docs.length}/${DOCS.length}${nya ? ` · ${esc(t('{0} NEW', nya))}` : ''}</b></div>
     <div class="reelinfo">${esc(t('Paper that was packed with the reels. Each restored reel gives up what was in its canister.'))}</div><div id="docs"></div>
-    <div class="sec-h"><span>${esc(t('ACHIEVEMENTS'))}</span><b>${nB}/${ACHIEVEMENTS.length}</b></div><div id="bedrifter"></div>`;
+    <div class="sec-h"><span>${esc(t('ACHIEVEMENTS'))}</span><b>${nB}/${ACHIEVEMENTS.length}</b></div><div id="bedrifter"></div>
+    ${GC.harGC() ? `<button class="vcr" id="gcfiles"><span class="ic">★</span>${esc(t('GAME CENTER'))}</button>` : ''}`;
   // bandetiketterna: åtta platser, ▒ för de som saknas
   const et = $('#etiketter');
   for (const L of LABELS) {
@@ -377,6 +381,7 @@ function renderFiles() {
     bx.append(el('div', 'ach' + (har ? ' har' : '') + (ny ? ' ny' : ''), `<i>${har ? '★' : '☆'}</i><div><b>${esc(t(a.title))}</b><small>${esc(t(a.desc))}</small></div>`));
     if (har) S.sett.bedr[a.id] = true;
   }
+  if ($('#gcfiles')) $('#gcfiles').onclick = () => { A.knapp(); GC.visaGC(); };
   save();
   const box = $('#docs');
   if (!docs.length) box.append(el('p', 'empty', esc(t('Nothing yet. Restore REEL 01 to open its canister.'))));
@@ -452,6 +457,7 @@ function renderSettings() {
     <div class="set-row">${esc(t('Season pass'))} ${K.ager() ? `<span class="good">${esc(t('UNLOCKED'))}</span>` : `<button class="vcr sm hot" id="unl">🔒 ${esc(t('UNLOCK'))}</button>`}</div>
     ${app && !K.ager() ? `<div class="set-row">${esc(t('Restore purchase'))} <button class="vcr sm" id="rst">${esc(t('RESTORE'))}</button></div>` : ''}
     <div class="set-row">${esc(t('Rate the game'))} <a class="vcr sm" id="rate" href="${betygsattLank()}" target="_blank" rel="noopener">★ ${esc(t('RATE'))}</a></div>
+    ${GC.harGC() ? `<div class="set-row">${esc(t('Game Center'))} <button class="vcr sm" id="gcset">★ ${esc(t('OPEN'))}</button></div>` : ''}
     <div class="set-row">${esc(t('More games from 8bitcat'))} <button class="vcr sm" id="more">✚ ${esc(t('OPEN'))}</button></div>
     <div class="set-row">${esc(t('Privacy'))} <a class="vcr sm" href="privacy.html" target="_blank" rel="noopener">${esc(t('READ'))}</a></div>
     <div class="set-row">${esc(t('Erase all progress'))} <button class="vcr sm danger" id="wipe">${esc(t('ERASE'))}</button></div>
@@ -461,6 +467,7 @@ function renderSettings() {
   $('#spd').onclick = () => { S.fast = !S.fast; save(); A.knapp(); renderSettings(); };
   if ($('#look')) $('#look').onclick = () => { S.look = S.look === 'broadcast' ? 'standard' : 'broadcast'; save(); A.knapp(true); renderSettings(); };
   $('#more').onclick = () => { A.knapp(); fler(); };
+  if ($('#gcset')) $('#gcset').onclick = () => { A.knapp(); GC.visaGC(); };
   if ($('#unl')) $('#unl').onclick = () => paywall(renderSettings);
   if ($('#rst')) $('#rst').onclick = async () => { $('#rst').textContent = '…'; const r = await K.aterstall(); $('#rst').textContent = r === 'ok' ? t('UNLOCKED') : r === 'inget' ? t('NOTHING TO RESTORE') : t('TRY AGAIN'); };
   $('#wipe').onclick = () => { if (!confirm(t('Erase all progress, every logged face and your handle?'))) return; const keep = { sound: S.sound, music: S.music }; S = { ...fresh(), ...keep }; save(); boot(); };
@@ -716,6 +723,17 @@ async function share() {
 }
 void share;
 
+// djuplänk (js/lankar.js): stäng det som är öppet (uppspelning, minispel, dokument) och gå till fliken/rullen
+function oppnaLank({ flik, rulle }) {
+  if (!S.handle) return;   // första starten: forumnamnet kommer först
+  runId++; curPz?.stop?.(); curPz = null; A.stopTone(); A.setStatic(0); feed?.stop();
+  ov.querySelectorAll('video').forEach((v) => { try { v.pause(); } catch { /* ok */ } });
+  ov.hidden = true; ov.innerHTML = ''; ov.className = '';
+  show(flik);
+  const r = rulle ? REEL(rulle) : null;
+  if (r && !['locked', 'coming'].includes(reelState(r))) openReel(r);
+}
+
 kollaBedrifter(true);   // gamla sparfiler: det som redan är gjort låses upp tyst (syns som NEW på FILES)
 
 // ---------- test/genvägar: ?reel=2 spelar en rulle, ?pz=3 öppnar ett minispel, ?unlock=all, ?screen=crew ----------
@@ -733,5 +751,9 @@ else boot();
 // rita om bara den vy som faktiskt visas när köpkontrollen svarar
 K.startKop(() => { if (!ov.hidden) return; if (tab === 'reels' && $('#reels')) renderReels(); else if (tab === 'settings' && $('#wipe')) renderSettings(); });
 startaAppuppdatering();
+// Game Center (1.1): tyst inloggning, sedan det som redan är upplåst (sparfiler från 1.0.1) – en gång per bedrift
+GC.startaGC(); GC.synka(S, save);
+// djuplänkar (1.1): saturnincident://reel/5 öppnar rulle 5, eller listan REELS om den är låst eller inte sänd än
+startaLankar(oppnaLank);
 NT.startaNotiser(() => ({ spelade: REELS.filter((r) => S.played[r.id]).length, tillgangliga: REELS.filter((r) => slappt(r.id)).length }));
 console.log('2011 Saturn Incident', VERSION);

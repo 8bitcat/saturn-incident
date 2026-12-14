@@ -1,6 +1,6 @@
 // Samlingarna och bedrifterna (utbyggnaden E3/E5): bandetiketterna (story.js LABELS) och ACHIEVEMENTS.
 // Bedrifterna är lokala och sparas i sparfilen (S.bedrifter = { id: tidpunkt }) – en gång upplåst förblir upplåst.
-// id ändras aldrig: Game Center-id blir gcId(id) när/om de kopplas dit (ingen Game Center nu).
+// id ändras aldrig: Game Center-id är gcId(id) (från appversion 1.1, js/gc.js + app/tools/asc-gc.mjs).
 // ok(c) får ett sammanhang från main.js:
 //   c = { S, glomda: Set, LOGS: { id: { reel, folk } }, etiketter: antal, LABELS: antal, lasta: antal lästa dokument
 //         (rulle 1–8), DOCS: antal, mott: antal frivilliga man mött, BOARD: antal }

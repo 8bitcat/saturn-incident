@@ -1,0 +1,17 @@
+{
+  "achievements": {
+    "faces_1_4": { "name": "Faces on File", "before": "Log every face in reels 1–4.", "after": "You logged every face in reels 1–4." },
+    "dead_on_sync": { "name": "Dead-On Sync", "before": "Lock the TIMECODE at 00 frames offset.", "after": "You locked the timecode dead on: 00 frames." },
+    "six_then_five": { "name": "Six, Then Five", "before": "Get the HEADCOUNT right on the first try.", "after": "You got the headcount right on the first try." },
+    "no_rough_cuts": { "name": "No Rough Cuts", "before": "Restore reels 5–8 without skipping a single restoration.", "after": "You restored reels 5–8 without skipping a single restoration." },
+    "found_again": { "name": "The Tape Remembers", "before": "Bring a forgotten face back by replaying their reel.", "after": "You brought a forgotten face back onto the tape." },
+    "premiere": { "name": "Same Time Next Week", "before": "Watch a new reel within 24 hours of it going on the air.", "after": "You watched a new reel within 24 hours of its premiere." },
+    "kept_six": { "name": "Kept All Six", "before": "Finish reel 8 with all six crew still on tape.", "after": "You finished reel 8 with all six crew still on tape." },
+    "half_season": { "name": "Half a Season", "before": "Restore reels 1–8.", "after": "You restored reels 1–8. Same time next week." },
+    "label_maker": { "name": "Label Maker", "before": "Find all eight hidden tape labels.", "after": "You found all eight hidden tape labels." },
+    "paper_trail": { "name": "Paper Trail", "before": "Read every document found in the canisters.", "after": "You read every document found in the canisters." },
+    "whole_board": { "name": "The Whole Board", "before": "Meet all twelve volunteers on /ringside/.", "after": "You met all twelve volunteers on /ringside/." },
+    "file_seven": { "name": "File 7 of 6", "before": "A hidden achievement.", "after": "You opened the file nobody wrote." }
+  },
+  "leaderboards": {}
+}

@@ -11,7 +11,7 @@
 //   node app/tools/asc-app.mjs film <fil>  skärminspelningen till App Review (bilaga)
 //   node app/tools/asc-app.mjs bygge       koppla senaste färdiga bygget i ASC till 1.0
 //   node app/tools/asc-app.mjs allt        info + version + bilder + granskning + pris (+ bygge om det finns)
-//   node app/tools/asc-app.mjs skicka      Add for Review (version + köpet i samma inskick) – körs BARA när Carl sagt «skicka in»
+//   node app/tools/asc-app.mjs skicka      Add for Review (version + köpet + Game Center-prestationerna i samma inskick)
 //   node app/tools/asc-app.mjs nyversion --version 1.1   ny version när den förra är ute (sedan version, bilder, bygge)
 //   --bundle <id>   annan app – bara för koll
 // Versionen släpps automatiskt när Apple godkänt den (AFTER_APPROVAL, Carl 2026-12-11). Sätt aldrig MANUAL.
@@ -40,9 +40,11 @@ function jwt() {
   return `${h}.${p}.${crypto.sign('sha256', Buffer.from(`${h}.${p}`), { key, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
 }
 const API = 'https://api.appstoreconnect.apple.com';
-async function call(method, p, body) {
+async function call(method, p, body, forsok = 0) {
   const r = await fetch(p.startsWith('http') ? p : API + p, { method, headers: { Authorization: `Bearer ${jwt()}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const txt = await r.text(); let j = null; try { j = JSON.parse(txt); } catch { /* tomt */ }
+  // 429: nyckelns timkvot delas med andra sessioner – vänta och försök igen (som Jupiter 12-14)
+  if (r.status === 429 && forsok < 8) { await new Promise((res) => setTimeout(res, 30000 * (forsok + 1))); return call(method, p, body, forsok + 1); }
   if (!r.ok) { const e = new Error(`${method} ${p} → ${r.status}: ${txt.slice(0, 900)}`); e.status = r.status; throw e; }
   return j;
 }
@@ -290,6 +292,11 @@ async function skicka() {
     try { await call('POST', '/v1/reviewSubmissionItems', { data: { type: 'reviewSubmissionItems', relationships: { reviewSubmission: rel('reviewSubmissions', rs.id), inAppPurchaseVersion: rel('inAppPurchaseVersions', iv.id) } } }); console.log(`✓ köp med i inskicket: ${iap.attributes.productId}`); }
     catch (e) { throw new Error(`köpet ${iap.attributes.productId} kunde inte läggas i inskicket – skickar INTE: ${e.message.replace(/\s+/g, ' ').slice(0, 400)}`); }
   }
+  // 3b. Game Center (1.1): de 12 prestationerna MÅSTE med i samma inskick som appversionen första gången.
+  //     asc-gc.mjs hoppar själv över det som redan granskas (som Jupiters asc-app.mjs 12-14)
+  const { execFileSync } = await import('node:child_process');
+  try { process.stdout.write(execFileSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'asc-gc.mjs'), 'skicka', rs.id], { encoding: 'utf8' })); }
+  catch (e) { throw new Error(`Game Center kunde inte läggas i inskicket – skickar INTE: ${String(e.stdout || e.message).replace(/\s+/g, ' ').slice(0, 400)}`); }
   // 4. skicka
   await call('PATCH', `/v1/reviewSubmissions/${rs.id}`, { data: { type: 'reviewSubmissions', id: rs.id, attributes: { submitted: true } } });
   console.log(`✓ inskickad till App Review: ${v.attributes.versionString} med bygge ${b.data.attributes.version}`);

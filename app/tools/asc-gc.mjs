@@ -1,0 +1,170 @@
+// Game Center i App Store Connect via API (Saturn 1.1, 2026-12-14; kopierad från jupiter-incident): 12 prestationer, ingen
+// topplista. Id:n måste stämma med js/samling.js (gcId: io.eightbitcat.saturnincident.ach.<id>) och js/gc.js.
+// Texterna: app/store/gc/en-US.json (spelet är bara på engelska), bilderna: app/store/gc/bilder/<id>.png
+// (python tools/gc-bilder.py). API v2: varje prestation har versioner; språk och bilder hör till versionen.
+// Första gången skickas de i samma reviewSubmission som appversionen (kommandot `skicka`).
+// Nyckelfilen läses bara för att signera anropen – den skrivs aldrig ut.
+//   node app/tools/asc-gc.mjs lista                          vad som finns (versioner, språk, bilder)
+//   node app/tools/asc-gc.mjs allt                           skapa det som saknas
+//   node app/tools/asc-gc.mjs koppla <appversion>            slå på Game Center för appversionen (1.1)
+//   node app/tools/asc-gc.mjs skicka <reviewSubmissionId>    lägg alla versioner som väntar i inskicket
+import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url)), GC = path.join(HERE, '..', 'store', 'gc');
+const ISS = '08e19ca3-bbeb-4a09-8096-06f1e3eb6e4b', KID = '94H7H2CY53', APP = '6845260554';
+const PRE = 'io.eightbitcat.saturnincident.ach.';   // = gcId() i js/samling.js
+const key = fs.readFileSync('C:/Users/palss/Downloads/AuthKey_94H7H2CY53.p8', 'utf8');
+const b64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
+function jwt() {
+  const now = Math.floor(Date.now() / 1000);
+  const h = b64({ alg: 'ES256', kid: KID, typ: 'JWT' }), p = b64({ iss: ISS, iat: now - 60, exp: now + 1140, aud: 'appstoreconnect-v1' });
+  return `${h}.${p}.${crypto.sign('sha256', Buffer.from(`${h}.${p}`), { key, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
+}
+const API = 'https://api.appstoreconnect.apple.com';
+async function call(method, p, body, forsok = 0) {
+  const r = await fetch(p.startsWith('http') ? p : API + p, { method, headers: { Authorization: `Bearer ${jwt()}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const txt = await r.text(); let j = null; try { j = JSON.parse(txt); } catch { /* tomt */ }
+  // 429 (Apple: för många anrop – 9 prestationer × 15 språk × bild blir många): vänta och försök igen
+  if (r.status === 429 && forsok < 8) { await new Promise((res) => setTimeout(res, 30000 * (forsok + 1))); return call(method, p, body, forsok + 1); }
+  if (!r.ok) { const e = new Error(`${method} ${p} → ${r.status}: ${txt.slice(0, 700)}`); e.status = r.status; throw e; }
+  return j;
+}
+async function alla(p) { const out = []; let next = p; while (next) { const j = await call('GET', next); out.push(...(j.data || [])); next = j.links?.next || null; } return out; }
+const tyst404 = (p) => p.catch((e) => { if (e.status === 404) return null; throw e; });
+const rel = (type, id) => ({ data: { type, id } });
+
+// id (samling.js ACHIEVEMENTS, efter PRE) → poäng, syns före. Summan 850 av högst 1000: 150 kvar till rulle 9–12.
+// FILE 7 OF 6 är gömd (Tallyns kort efter rulle 8).
+const PRESTATIONER = {
+  faces_1_4: [50, true], dead_on_sync: [50, true], six_then_five: [50, true], no_rough_cuts: [100, true],
+  found_again: [50, true], premiere: [50, true], kept_six: [100, true], half_season: [100, true],
+  label_maker: [100, true], paper_trail: [50, true], whole_board: [50, true], file_seven: [100, false],
+};
+const SUMMA = Object.values(PRESTATIONER).reduce((s, [p]) => s + p, 0);
+if (SUMMA > 1000) throw new Error(`poängen är ${SUMMA} (högst 1000)`);
+const TOPPLISTOR = {};   // ingen topplista i Saturn (inget naturligt poäng)
+const TEXT = Object.fromEntries(fs.readdirSync(GC).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), JSON.parse(fs.readFileSync(path.join(GC, f), 'utf8'))]));
+const NAMN = (id) => TEXT['en-US'].achievements[id]?.name || TEXT['en-US'].leaderboards?.[id]?.name;
+
+async function detalj(skapa) {
+  const d = await tyst404(call('GET', `/v1/apps/${APP}/gameCenterDetail`));
+  if (d?.data) return d.data.id;
+  if (!skapa) return null;
+  const n = await call('POST', '/v1/gameCenterDetails', { data: { type: 'gameCenterDetails', relationships: { app: rel('apps', APP) } } });
+  console.log('+ Game Center påslaget för appen'); return n.data.id;
+}
+const senaste = (vs) => vs.sort((a, b) => (b.attributes.version || 0) - (a.attributes.version || 0))[0];
+
+async function laddaUppBild(locId, fil) {
+  const buf = fs.readFileSync(fil);
+  const r = await call('POST', '/v2/gameCenterAchievementImages', { data: { type: 'gameCenterAchievementImages', attributes: { fileName: path.basename(fil), fileSize: buf.length }, relationships: { localization: rel('gameCenterAchievementLocalizations', locId) } } });
+  for (const op of r.data.attributes.uploadOperations) {
+    const h = {}; for (const x of op.requestHeaders) h[x.name] = x.value;
+    const u = await fetch(op.url, { method: op.method, headers: h, body: buf.subarray(op.offset, op.offset + op.length) });
+    if (!u.ok) throw new Error(`uppladdningen: ${u.status} ${await u.text()}`);
+  }
+  await call('PATCH', `/v2/gameCenterAchievementImages/${r.data.id}`, { data: { type: 'gameCenterAchievementImages', id: r.data.id, attributes: { uploaded: true } } });
+  return r.data.id;
+}
+
+async function prestationer(did, skapa) {
+  const finns = await alla(`/v1/gameCenterDetails/${did}/gameCenterAchievementsV2?limit=200`);
+  const per = Object.fromEntries(finns.map((a) => [a.attributes.vendorIdentifier, a]));
+  for (const [id, [points, syns]] of Object.entries(PRESTATIONER)) {
+    const vid = PRE + id;
+    let a = per[vid];
+    if (!a && skapa) {
+      a = (await call('POST', '/v2/gameCenterAchievements', {
+        data: { type: 'gameCenterAchievements', attributes: { referenceName: NAMN(id), vendorIdentifier: vid, points, showBeforeEarned: syns, repeatable: false },
+          relationships: { gameCenterDetail: rel('gameCenterDetails', did), versions: { data: [{ type: 'gameCenterAchievementVersions', id: '${v1}' }] } } },
+        included: [{ type: 'gameCenterAchievementVersions', id: '${v1}' }],
+      })).data;
+      console.log(`+ prestation ${vid} (${points} p)`);
+    }
+    if (!a) { console.log(`  saknas: ${vid}`); continue; }
+    const v = senaste(await alla(`/v2/gameCenterAchievements/${a.id}/versions?limit=50`));
+    const locs = await alla(`/v2/gameCenterAchievementVersions/${v.id}/localizations?limit=50`);
+    const harLoc = Object.fromEntries(locs.map((l) => [l.attributes.locale, l]));
+    let nyaBilder = 0;
+    for (const [loc, t] of Object.entries(TEXT)) {
+      const x = t.achievements[id]; if (!x) continue;
+      let l = harLoc[loc];
+      if (!l && skapa && v.attributes.state === 'PREPARE_FOR_SUBMISSION') {
+        l = (await call('POST', '/v2/gameCenterAchievementLocalizations', { data: { type: 'gameCenterAchievementLocalizations',
+          attributes: { locale: loc, name: x.name, beforeEarnedDescription: x.before, afterEarnedDescription: x.after },
+          relationships: { version: rel('gameCenterAchievementVersions', v.id) } } })).data;
+      }
+      if (!l) continue;
+      const bild = await tyst404(call('GET', `/v2/gameCenterAchievementLocalizations/${l.id}/image`));
+      if (!bild?.data && skapa) { await laddaUppBild(l.id, path.join(GC, 'bilder', id + '.png')); nyaBilder++; }
+    }
+    const efter = skapa ? (await alla(`/v2/gameCenterAchievementVersions/${v.id}/localizations?limit=50`)).length : locs.length;
+    console.log(`  ${vid}: version ${v.attributes.version} ${v.attributes.state}, ${efter} språk${nyaBilder ? `, +${nyaBilder} bilder` : ''}`);
+  }
+}
+
+async function topplistor(did, skapa) {
+  const finns = await alla(`/v1/gameCenterDetails/${did}/gameCenterLeaderboardsV2?limit=200`);
+  const per = Object.fromEntries(finns.map((a) => [a.attributes.vendorIdentifier, a]));
+  for (const [id, attr] of Object.entries(TOPPLISTOR)) {
+    const vid = PRE + id;
+    let b = per[vid];
+    if (!b && skapa) {
+      b = (await call('POST', '/v2/gameCenterLeaderboards', {
+        data: { type: 'gameCenterLeaderboards', attributes: { referenceName: NAMN(id), vendorIdentifier: vid, ...attr },
+          relationships: { gameCenterDetail: rel('gameCenterDetails', did), versions: { data: [{ type: 'gameCenterLeaderboardVersions', id: '${v1}' }] } } },
+        included: [{ type: 'gameCenterLeaderboardVersions', id: '${v1}' }],
+      })).data;
+      console.log(`+ topplista ${vid}`);
+    }
+    if (!b) { console.log(`  saknas: ${vid}`); continue; }
+    const v = senaste(await alla(`/v2/gameCenterLeaderboards/${b.id}/versions?limit=50`));
+    const locs = await alla(`/v2/gameCenterLeaderboardVersions/${v.id}/localizations?limit=50`);
+    const har = new Set(locs.map((l) => l.attributes.locale));
+    for (const [loc, t] of Object.entries(TEXT)) {
+      const x = t.leaderboards?.[id]; if (!x || har.has(loc) || !skapa || v.attributes.state !== 'PREPARE_FOR_SUBMISSION') continue;
+      await call('POST', '/v2/gameCenterLeaderboardLocalizations', { data: { type: 'gameCenterLeaderboardLocalizations', attributes: { locale: loc, name: x.name },
+        relationships: { version: rel('gameCenterLeaderboardVersions', v.id) } } });
+      har.add(loc);
+    }
+    console.log(`  ${vid}: version ${v.attributes.version} ${v.attributes.state}, ${har.size} språk`);
+  }
+}
+
+async function koppla(ver) {
+  const v = (await call('GET', `/v1/apps/${APP}/appStoreVersions?filter[versionString]=${ver}&filter[platform]=IOS`)).data[0];
+  if (!v) throw new Error(`ingen appversion ${ver}`);
+  const g = await tyst404(call('GET', `/v1/appStoreVersions/${v.id}/gameCenterAppVersion`));
+  if (g?.data) { console.log(`Game Center redan på för ${ver} (${g.data.id})`); return; }
+  const n = await call('POST', '/v1/gameCenterAppVersions', { data: { type: 'gameCenterAppVersions', relationships: { appStoreVersion: rel('appStoreVersions', v.id) } } });
+  console.log(`+ Game Center på för appversion ${ver} (${n.data.id})`);
+}
+
+async function skicka(subId) {
+  const did = await detalj(false); if (!did) throw new Error('inget Game Center för appen');
+  const lagg = async (typ, relNamn, id) => {
+    try {
+      await call('POST', '/v1/reviewSubmissionItems', { data: { type: 'reviewSubmissionItems', relationships: { reviewSubmission: rel('reviewSubmissions', subId), [relNamn]: rel(typ, id) } } });
+      console.log(`+ ${typ} ${id} i inskicket`);
+    } catch (e) { console.log(`  ${typ} ${id}: ${e.message.slice(0, 200)}`); }
+  };
+  for (const a of await alla(`/v1/gameCenterDetails/${did}/gameCenterAchievementsV2?limit=200`)) {
+    const v = senaste(await alla(`/v2/gameCenterAchievements/${a.id}/versions?limit=50`));
+    if (['PREPARE_FOR_SUBMISSION', 'READY_FOR_REVIEW', 'DEVELOPER_REJECTED', 'REJECTED'].includes(v.attributes.state)) await lagg('gameCenterAchievementVersions', 'gameCenterAchievementVersion', v.id);
+  }
+  for (const b of await alla(`/v1/gameCenterDetails/${did}/gameCenterLeaderboardsV2?limit=200`)) {
+    const v = senaste(await alla(`/v2/gameCenterLeaderboards/${b.id}/versions?limit=50`));
+    if (['PREPARE_FOR_SUBMISSION', 'READY_FOR_REVIEW', 'DEVELOPER_REJECTED', 'REJECTED'].includes(v.attributes.state)) await lagg('gameCenterLeaderboardVersions', 'gameCenterLeaderboardVersion', v.id);
+  }
+}
+
+const [cmd, arg] = process.argv.slice(2);
+console.log(`2011 Saturn Incident (${APP}), ${Object.keys(PRESTATIONER).length} prestationer, ${SUMMA} poäng`);
+if (cmd === 'lista' || cmd === 'allt') {
+  const skapa = cmd === 'allt', did = await detalj(skapa);
+  if (!did) { console.log('Game Center är inte påslaget för appen (kör allt)'); process.exit(0); }
+  console.log('gameCenterDetail', did);
+  await prestationer(did, skapa); await topplistor(did, skapa);
+} else if (cmd === 'koppla' && arg) await koppla(arg);
+else if (cmd === 'skicka' && arg) await skicka(arg);
+else { console.log('kommandon: lista | allt | koppla <appversion> | skicka <reviewSubmissionId>'); process.exit(1); }
