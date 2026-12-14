@@ -34,9 +34,11 @@ function jwt() {
   return `${h}.${p}.${crypto.sign('sha256', Buffer.from(`${h}.${p}`), { key, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
 }
 const API = 'https://api.appstoreconnect.apple.com';
-async function call(method, p, body) {
+async function call(method, p, body, forsok = 0) {
   const r = await fetch(p.startsWith('http') ? p : API + p, { method, headers: { Authorization: `Bearer ${jwt()}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const txt = await r.text(); let j = null; try { j = JSON.parse(txt); } catch { /* tomt */ }
+  // 429: nyckelns timkvot delas med andra verktyg/sessioner – vänta och försök igen i stället för att stoppa bygget (som Jupiter)
+  if (r.status === 429 && forsok < 10) { console.error(`429 – väntar ${60 * (forsok + 1)} s`); await new Promise((res) => setTimeout(res, 60000 * (forsok + 1))); return call(method, p, body, forsok + 1); }
   if (!r.ok) { const e = new Error(`${method} ${p} → ${r.status}: ${txt.slice(0, 1500)}`); e.status = r.status; throw e; }
   return j;
 }
@@ -61,10 +63,19 @@ async function signering(ut) {
 
   const bid = (await call('GET', `/v1/bundleIds?filter[identifier]=${BUNDLE}&limit=5`)).data.find((b) => b.attributes.identifier === BUNDLE);
   if (!bid) throw new Error(`inget App ID ${BUNDLE}`);
+  // Game Center (1.1, som Jupiter 12-14): förmågan måste finnas på App ID:t innan profilen hämtas – när den läggs till
+  // blir gamla profiler INVALID och en ny skapas nedan, med com.apple.developer.game-center
+  const capsFore = await alla(`/v1/bundleIds/${bid.id}/bundleIdCapabilities`);
+  if (!capsFore.some((c) => c.attributes.capabilityType === 'GAME_CENTER')) {
+    await call('POST', '/v1/bundleIdCapabilities', { data: { type: 'bundleIdCapabilities', attributes: { capabilityType: 'GAME_CENTER' }, relationships: { bundleId: rel('bundleIds', bid.id) } } });
+    console.log('+ GAME_CENTER på App ID:t');
+  }
   const profiler = await alla(`/v1/bundleIds/${bid.id}/profiles?limit=50`);
   let prof = null;
   for (const p of profiler) {
     if (p.attributes.profileType !== 'IOS_APP_STORE' || p.attributes.profileState !== 'ACTIVE') continue;
+    // en profil från före Game Center saknar nyckeln (paketera.sh stoppar då, ITMS-90163) – hoppa över den, så skapas en ny
+    if (!Buffer.from(p.attributes.profileContent || '', 'base64').includes('com.apple.developer.game-center')) continue;
     const cs = await call('GET', `/v1/profiles/${p.id}/certificates?limit=50`);
     if (cs.data.some((c) => c.id === cert.id)) { prof = p; break; }
   }

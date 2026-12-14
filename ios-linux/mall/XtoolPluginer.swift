@@ -4,6 +4,8 @@ import CapacitorBackgroundRunner
 import LocalNotificationsPlugin
 import CapacitorUpdaterPlugin
 import NativePurchasesPlugin
+import AppPlugin
+import GameCenterPlugin
 
 // xtool länkar med lld och -dead_strip, som tar bort pluginklasserna: Capacitor hittar dem bara via namn
 // (capacitor.config.json → packageClassList), så inget i koden pekar på dem. Den här listan håller dem kvar;
@@ -15,5 +17,7 @@ enum XtoolPluginer {
         LocalNotificationsPlugin.self,
         CapacitorUpdaterPlugin.self,
         NativePurchasesPlugin.self,
+        AppPlugin.self,
+        GameCenterPlugin.self,
     ]
 }

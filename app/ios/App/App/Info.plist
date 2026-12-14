@@ -75,6 +75,18 @@
 	<true/>
 	<key>UIStatusBarHidden</key>
 	<true/>
+	<!-- URL-schemat (1.1): saturnincident://reel/5 öppnar rulle 5 (js/lankar.js), t.ex. från In-App Events -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>io.eightbitcat.saturnincident</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>saturnincident</string>
+			</array>
+		</dict>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<!-- ITMS-90683: background-runner länkar CoreLocation; appen frågar aldrig efter platsen. -->

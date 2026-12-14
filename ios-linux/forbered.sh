@@ -28,7 +28,7 @@ mkdir -p "$UT"
 find "$UT" -mindepth 1 -maxdepth 1 ! -name .build ! -name xtool -exec rm -rf {} +
 for f in Package.swift xtool.yml Info.plist; do fyll "$MALL/$f" > "$UT/$f"; done
 grep -q '@[A-Z]*@' "$UT/Package.swift" "$UT/xtool.yml" "$UT/Info.plist" && { echo "mallen har kvar @…@"; exit 1; }
-# Saturn har inga entitlements i Xcode-projektet (bara lokala notiser, ingen push)
+# entitlements: bara Game Center (1.1, asc-xtool.mjs slår på GAME_CENTER på App ID:t); inga i Xcode-projektet, ingen push
 tr -d '\r' < "$MALL/App.entitlements" > "$UT/App.entitlements"
 
 mkdir -p "$UT/Sources/$APPNAMN"
@@ -42,7 +42,7 @@ tr -d '\r' < "$IOS/SceneDelegate.swift" > "$UT/Sources/$APPNAMN/SceneDelegate.sw
 
 mkdir -p "$UT/plugins"
 for p in @capacitor-community/in-app-review @capacitor/background-runner @capacitor/local-notifications \
-         @capgo/capacitor-updater @capgo/native-purchases; do
+         @capgo/capacitor-updater @capgo/native-purchases @capacitor/app; do
   n=${p#*/}
   rsync -a --exclude android --exclude node_modules "$APP/node_modules/$p/" "$UT/plugins/$n/"
   # npm-paketen saknar ibland testmappar som deras Package.swift pekar på (capgo-updater) – SwiftPM vägrar då
@@ -50,6 +50,9 @@ for p in @capacitor-community/in-app-review @capacitor/background-runner @capaci
     if [ ! -e "$UT/plugins/$n/$d" ]; then mkdir -p "$UT/plugins/$n/$d"; echo "// tom (saknas i npm-paketet)" > "$UT/plugins/$n/$d/Tom.swift"; fi
   done
 done
+
+# egen plugin (app/plugins/game-center, Game Center, 1.1) – ligger i repot, inte i node_modules (som i Jupiter)
+rsync -a "$APP/plugins/game-center/" "$UT/plugins/game-center/"
 
 mkdir -p "$UT/res"
 rsync -a "$IOS/public" "$IOS/capacitor.config.json" "$IOS/config.xml" "$UT/res/"

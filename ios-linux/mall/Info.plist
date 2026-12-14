@@ -57,6 +57,18 @@
 	<true/>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
+	<!-- URL-schemat (1.1): saturnincident://reel/5 öppnar rulle 5 (js/lankar.js), t.ex. från In-App Events -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>@BUNDLE@</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>@SCHEMA@</string>
+			</array>
+		</dict>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<!-- Krävs av Apple (ITMS-90683, Jupiter 10 dec) eftersom @capacitor/background-runner länkar CoreLocation.
