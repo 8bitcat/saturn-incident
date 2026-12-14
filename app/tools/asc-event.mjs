@@ -37,7 +37,7 @@ export const BILDMAPP = { 'en-US': 'en', sv: 'sv', 'es-ES': 'es', 'es-MX': 'mx',
 export const EVENTS = {
   // Rulle 5 öppnar tisdag 22 dec 18:00 UTC (js/config.js RULLE5), sedan en rulle i veckan till och med rulle 8 (12 jan).
   rulle5: {
-    ref: 'Reel 05 premiere', badge: 'PREMIERE', purpose: 'ATTRACT_NEW_USERS', priority: 'HIGH',
+    ref: 'Reel 05 premiere', lank: 'https://8bitcat.github.io/saturn-incident/', badge: 'PREMIERE', purpose: 'ATTRACT_NEW_USERS', priority: 'HIGH',
     publish: '2026-12-15T18:00:00Z', start: '2026-12-22T18:00:00Z', slut: '2027-01-19T18:00:00Z',
     text: {
       'en-US': ['Reel 05: The Same Tuesday', 'New episodes of SIX TO SATURN every Tuesday', 'Day 1,431 replays day 1,430 word for word. One of the six is gone and nobody looks for her. Log every face.'],
@@ -69,7 +69,7 @@ if (cmd === 'skapa') {
   if (a1 && !EVENTS[a1]) throw new Error(`okänd händelse: ${a1}`);
   for (const [id, E] of Object.entries(EVENTS).filter(([id]) => !a1 || id === a1)) {
     let ev = har.find((x) => x.attributes.referenceName === E.ref);
-    const attrs = { referenceName: E.ref, badge: E.badge, primaryLocale: 'en-US', priority: E.priority, purpose: E.purpose, purchaseRequirement: 'NO_COST_ASSOCIATED',
+    const attrs = { referenceName: E.ref, deepLink: E.lank, badge: E.badge, primaryLocale: 'en-US', priority: E.priority, purpose: E.purpose, purchaseRequirement: 'NO_COST_ASSOCIATED',
       territorySchedules: [{ territories: terr, publishStart: E.publish, eventStart: E.start, eventEnd: E.slut }] };
     await steg(`händelse ${id}`, async () => {
       if (ev) { await call('PATCH', `/v1/appEvents/${ev.id}`, { data: { type: 'appEvents', id: ev.id, attributes: attrs } }); return `uppdaterad ${ev.id}`; }
@@ -118,7 +118,11 @@ if (cmd === 'skicka') {
   const ev = (await finns()).find((x) => x.attributes.referenceName === E?.ref);
   if (!ev) throw new Error('händelsen finns inte');
   await steg(`${a1} → App Review`, async () => {
-    const sub = await call('POST', '/v1/reviewSubmissions', { data: { type: 'reviewSubmissions', attributes: { platform: 'IOS' }, relationships: { app: { data: { type: 'apps', id: APP } } } } });
+    // återanvänd ett tomt utkast (ett misslyckat inskick lämnar ett kvar, och tomma utkast går inte att avbryta: 409)
+    const utkast = (await alla(`/v1/reviewSubmissions?filter[app]=${APP}&filter[state]=READY_FOR_REVIEW&limit=20`));
+    let sub = null;
+    for (const u of utkast) if (!(await alla(`/v1/reviewSubmissions/${u.id}/items?limit=5`)).length) { sub = { data: u }; break; }
+    sub ||= await call('POST', '/v1/reviewSubmissions', { data: { type: 'reviewSubmissions', attributes: { platform: 'IOS' }, relationships: { app: { data: { type: 'apps', id: APP } } } } });
     await call('POST', '/v1/reviewSubmissionItems', { data: { type: 'reviewSubmissionItems', relationships: { reviewSubmission: { data: { type: 'reviewSubmissions', id: sub.data.id } }, appEvent: { data: { type: 'appEvents', id: ev.id } } } } });
     await call('PATCH', `/v1/reviewSubmissions/${sub.data.id}`, { data: { type: 'reviewSubmissions', id: sub.data.id, attributes: { submitted: true } } });
     return `inskickad (${sub.data.id})`;
