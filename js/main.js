@@ -4,8 +4,9 @@
 // All text går genom t() (js/i18n.js). Spelets texter är engelska.
 import { VERSION, SHARE_URL, SAVE_KEY, APP_ID, slappDatum, slappt, nu } from './config.js';
 import { t } from './i18n.js';
-import { REELS, COMING, INTRO_POSTS, DOCS, CREW, SIX } from './story.js';
-import { Feed, portratt } from './feed.js';
+import { REELS, COMING, INTRO_POSTS, DOCS, CREW, SIX, LABELS, BOARD, ALWAYS_POST } from './story.js';
+import { Feed, portratt, tallyPortratt } from './feed.js';
+import { ACHIEVEMENTS, TALLY_FILE } from './samling.js';
 import { mountPuzzle } from './puzzles.js';
 import * as A from './audio.js';
 import * as K from './kop.js';
@@ -28,11 +29,15 @@ const stat = (h) => { try { globalThis.stats8?.h(h); } catch { /* ok */ } };
 // minns). missad = { PERSON: rullen där personen först glömdes }, aterfunnen = { PERSON: true } när hen hittats igen.
 // Utbyggnaden (rulle 5–8) lägger till fält; gamla sparfiler får dem från fresh() vid laddningen:
 //   pussel = { rulle: { fel, hoppat, exakt } } bästa resultatet per minispel
+//   etiketter = { rulle: tid } hittade bandetiketter (E3), look = 'standard' | 'broadcast' (belöningen, SETUP)
+//   bedrifter = { id: tid } (E5, samling.js), premiar = rullen som sågs inom ett dygn från sändningen
+//   oppnat = { rulle: true } (NEW-märket på rulle 5–8 försvinner), annonserad = { rulle: true } («Previously on…»-rutan)
+//   sett = { bedr, etik, vol, tally } – vad spelaren har sett på FILES/CREW (NEW-märkena, E6)
 const fresh = () => ({ v: 1, handle: '', decoded: {}, played: {}, read: {}, seen: {}, log: {}, missad: {}, aterfunnen: {}, sound: true, music: true, fast: false, runs: 0, sessioner: 0, loggat: false,
-  pussel: {} });
+  pussel: {}, etiketter: {}, look: 'standard', bedrifter: {}, premiar: 0, oppnat: {}, annonserad: {}, sett: { bedr: {}, etik: {}, vol: {}, tally: false } });
 let S;
 let fanns = false;
-try { const r = localStorage.getItem(SAVE_KEY); const j = JSON.parse(r || 'null'); fanns = !!j?.handle; S = { ...fresh(), ...(j && j.v ? j : {}) }; } catch { S = fresh(); }
+try { const r = localStorage.getItem(SAVE_KEY); const j = JSON.parse(r || 'null'); fanns = !!j?.handle; S = { ...fresh(), ...(j && j.v ? j : {}) }; S.sett = { ...fresh().sett, ...(S.sett || {}) }; } catch { S = fresh(); }
 const save = () => { S.sedd = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch { /* ok */ } };
 if (S.handle) { S.sessioner++; save(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && S.handle) save(); });
@@ -91,6 +96,8 @@ const VEM = {
 };
 function allPosts() {
   const g = glomda(), out = INTRO_POSTS.map((p, i) => ({ k: 'i' + i, u: p[0], b: p[1] }));
+  // efter rulle 8: count_me_in har «alltid» stått överst, ovanför trådstarten – och räknas som sett
+  if (S.played[8]) { out.unshift({ k: 'alltid', u: ALWAYS_POST[0], b: ALWAYS_POST[1] }); S.seen.alltid = true; }
   for (const r of REELS) {
     if (!S.played[r.id]) continue;
     r.posts.forEach((p, i) => out.push({ k: `r${r.id}:${i}`, u: p[0], b: p[1] }));
@@ -103,7 +110,36 @@ function allPosts() {
   return out;
 }
 const nyaPosts = () => allPosts().filter((p) => !S.seen[p.k]).length;
-function updateBadge() { const n = nyaPosts(), b = $('#badge'); b.hidden = n <= 0; b.textContent = n; }
+function updateBadge() { const n = nyaPosts(), b = $('#badge'); b.hidden = n <= 0; b.textContent = n; nyttMarken(); }
+
+// ---------- samlingarna: bandetiketter (E3), frivilliga (E2), bedrifter (E5) och NEW-märkena (E6) ----------
+const nEtiketter = () => LABELS.filter((l) => S.etiketter[l.id]).length;
+function mottaFrivilliga() { const m = new Set(); for (const p of allPosts()) if (S.seen[p.k] && BOARD[p.u]) m.add(p.u); return m; }
+function kollaBedrifter(tyst = false) {
+  const c = { S, glomda: glomda(), LOGS, etiketter: nEtiketter(), LABELS: LABELS.length, lasta: DOCS.filter((d) => S.read[d.id]).length, DOCS: DOCS.length, mott: mottaFrivilliga().size, BOARD: Object.keys(BOARD).length };
+  const nya = ACHIEVEMENTS.filter((a) => !S.bedrifter[a.id] && a.ok(c));
+  if (!nya.length) return nya;
+  for (const a of nya) { S.bedrifter[a.id] = Date.now(); if (!tyst) toast('★ ' + t('ACHIEVEMENT UNLOCKED'), t(a.title)); }
+  save(); updateBadge();
+  return nya;
+}
+// NEW på flikarna: en ny rulle är sänd men inte öppnad, nya bedrifter/etiketter, Tallyns kort eller nya frivilliga
+function nyttMarken() {
+  const ny = {
+    reels: REELS.some((r) => r.id >= 5 && slappt(r.id) && !S.played[r.id] && !S.oppnat[r.id]),
+    files: ACHIEVEMENTS.some((a) => S.bedrifter[a.id] && !S.sett.bedr[a.id]) || LABELS.some((l) => S.etiketter[l.id] && !S.sett.etik[l.id]),
+    crew: (!!S.played[8] && !S.sett.tally) || [...mottaFrivilliga()].some((u) => !S.sett.vol[u]),
+  };
+  for (const [k, v] of Object.entries(ny)) tabs.querySelector(`[data-tab=${k}]`)?.classList.toggle('ny', v && tab !== k);
+}
+// små skyltar överst (bedrift, bandetikett) – en i taget
+const toastKo = [];
+function toast(rubrik, text) { toastKo.push([rubrik, text]); if (toastKo.length === 1) nastaToast(); }
+function nastaToast() {
+  const x = toastKo[0]; if (!x) return;
+  const d = el('div', 'toast', `<small>${esc(x[0])}</small><b>${esc(x[1])}</b>`); $('#app').append(d); A.pip(1568, 0.08, 0.05, 'square');
+  setTimeout(() => { d.classList.add('ut'); setTimeout(() => { d.remove(); toastKo.shift(); nastaToast(); }, 350); }, 2600);
+}
 function userCol(u) {
   if (u === S.handle) return 'var(--cyan)';
   let h = 0; for (const c of u) h = (h * 31 + c.charCodeAt(0)) % 360;
@@ -136,7 +172,7 @@ function boot() {
     <div class="sysver" id="sysver"></div>
   </div>`;
   visaVersion();
-  feed?.stop(); feed = new Feed($('#bootcv')); feed.tc = 'LOOP 2,077'; feed.datum = 'JAN 09 2011'; feed.staticBase = 0.08; feed.setScene({ s: 'saturnus' }); feed.resize(); feed.start();
+  feed?.stop(); feed = new Feed($('#bootcv')); feed.look = S.look; feed.tc = 'LOOP 2,077'; feed.datum = 'JAN 09 2011'; feed.staticBase = 0.08; feed.setScene({ s: 'saturnus' }); feed.resize(); feed.start();
   $('#go').onclick = () => {
     A.initAudio(); A.knapp(true); A.inmatning(); feed.fx('tracking', 1);
     setTimeout(() => {
@@ -149,6 +185,24 @@ function boot() {
   };
   $('#lib').onclick = () => { A.knapp(); feed.stop(); if (!S.handle) askHandle(); else show('reels'); };
   $('#more').onclick = () => { A.knapp(); fler(); };
+  comeback();
+}
+// E6: «Previously on SIX TO SATURN…» när en ny rulle har gått i luften sedan förra besöket (en gång per rulle). Visas bara
+// för den som har sett rullen före – annars markeras rullen tyst som annonserad.
+function comeback() {
+  if (!S.handle) return;
+  const sanda = REELS.filter((r) => r.id >= 5 && slappt(r.id) && !S.annonserad[r.id]);
+  if (!sanda.length) return;
+  sanda.forEach((r) => { S.annonserad[r.id] = true; }); save();
+  const r = sanda.find((x) => !S.played[x.id] && S.played[x.id - 1]);
+  if (!r) return;
+  const m = el('div', 'modal', `<div class="bumper prev"><small>BRIGHTWAVE</small><h3>${esc(t('PREVIOUSLY ON SIX TO SATURN…'))}</h3>
+    <p class="recap">${esc(sub(skrubba(t(r.recap || ''))))}</p>
+    <div class="onair"><span class="nytag">${esc(t('NEW'))}</span> REEL ${pad(r.id)} · ${esc(t(r.title))}</div><p>${esc(t('is on the air.'))}</p>
+    <button class="vcr big" id="cbgo"><span class="ic">▶</span>${esc(t('WATCH NOW'))}</button><button class="vcr" id="cbnej">${esc(t('LATER'))}</button></div>`);
+  view.append(m);
+  $('#cbgo', m).onclick = () => { A.initAudio(); A.knapp(true); m.remove(); feed?.stop(); show('reels'); openReel(r); };
+  $('#cbnej', m).onclick = () => { A.knapp(); m.remove(); };
 }
 async function visaVersion() {
   const box = $('#sysver'); if (!box) return;
@@ -212,7 +266,7 @@ function renderReels() {
     // från rulle 5: «MERIDIAN – 5», samma penna, en annan hand (tapehead_99 i tråden efter rulle 4)
     const etikett = r.id === 1 && S.played[2] ? 'MERIDIAN – <s>7</s>6' : r.id >= 5 ? 'MERIDIAN – 5' : 'MERIDIAN – 6';
     const b = el('button', `tape ${st}${paid ? ' paid' : ''}`, `<div class="spine"><span>REEL</span><b>${pad(r.id)}</b></div>
-      <div class="lbl"><div class="hand${r.id >= 5 ? ' alt' : ''}">${etikett}</div><div class="ttl">${esc(t(r.title))}</div><small>${esc(r.ep)} · ${esc(r.date)}</small>
+      <div class="lbl"><div class="hand${r.id >= 5 ? ' alt' : ''}">${etikett}</div><div class="ttl">${r.id >= 5 && st !== 'done' && !S.oppnat[r.id] ? `<span class="nytag">${esc(t('NEW'))}</span> ` : ''}${esc(t(r.title))}</div><small>${esc(r.ep)} · ${esc(r.date)}</small>
       ${miss.length ? `<div class="miss">${esc(t('{0} FACE NOT ON TAPE · REPLAY', miss.length))}</div>` : ''}</div>
       <div class="st">${esc(label)}</div>`);
     b.onclick = () => { A.initAudio(); A.knapp(); openReel(r, b); };
@@ -232,7 +286,8 @@ function renderReels() {
 }
 function openReel(r, knappEl) {
   const st = reelState(r);
-  if (st === 'locked') { A.fel(); knappEl?.classList.add('shake'); setTimeout(() => knappEl?.classList.remove('shake'), 300); return; }
+  if (st === 'locked' || st === 'coming') { A.fel(); knappEl?.classList.add('shake'); setTimeout(() => knappEl?.classList.remove('shake'), 300); return; }
+  if (r.id >= 5 && !S.oppnat[r.id]) { S.oppnat[r.id] = true; save(); updateBadge(); }
   if (K.last(r.id) && st !== 'done') { paywall(() => openReel(r)); return; }
   if (st === 'next') openPuzzle(r); else play(r);
 }
@@ -292,6 +347,7 @@ async function renderThread() {
     S.seen[posts[i].k] = true; save(); updateBadge(); view.scrollTop = view.scrollHeight;
   }
   if (my !== threadAnim) return;
+  kollaBedrifter();
   const nx = nextReel();
   if (nx) { const b = el('button', 'vcr big', `<span class="ic">▶</span>${esc(t('RESTORE REEL {0}', pad(nx.id)))}<small>${esc(t(nx.title))}</small>`); b.id = 'threadgo'; b.onclick = () => { A.knapp(true); show('reels'); openReel(nx); }; box.append(b); }
   else if (S.played[4] && nastaAvsnitt()) box.append(el('div', 'post sys', `<div class="b">${esc(t('Next reel uploads in {0}.', nedrakning(slappDatum(nastaAvsnitt().id) - nu())))}</div>`));
@@ -301,8 +357,27 @@ async function renderThread() {
 // ---------- dokumenten ----------
 function renderFiles() {
   const docs = DOCS.filter((d) => S.played[d.after]), nya = docs.filter((d) => !S.read[d.id]).length;
-  view.innerHTML = `<div class="sec-h"><span>${esc(t('FOUND IN THE CANISTERS'))}</span><b>${docs.length}/${DOCS.length}${nya ? ` · ${esc(t('{0} NEW', nya))}` : ''}</b></div>
-    <div class="reelinfo">${esc(t('Paper that was packed with the reels. Each restored reel gives up what was in its canister.'))}</div><div id="docs"></div>`;
+  const nE = nEtiketter(), nB = ACHIEVEMENTS.filter((a) => S.bedrifter[a.id]).length;
+  view.innerHTML = `<div class="sec-h"><span>${esc(t('TAPE LABELS'))}</span><b>${nE}/${LABELS.length}</b></div>
+    <div class="reelinfo">${esc(nE >= LABELS.length ? t('All eight found. Reward unlocked: the BRIGHTWAVE BROADCAST look – switch it on in SETUP.') : t('Every reel hides one tape label somewhere in the picture. Tap it when you see it. Find all eight for a reward.'))}</div><div id="etiketter"></div>
+    <div class="sec-h"><span>${esc(t('FOUND IN THE CANISTERS'))}</span><b>${docs.length}/${DOCS.length}${nya ? ` · ${esc(t('{0} NEW', nya))}` : ''}</b></div>
+    <div class="reelinfo">${esc(t('Paper that was packed with the reels. Each restored reel gives up what was in its canister.'))}</div><div id="docs"></div>
+    <div class="sec-h"><span>${esc(t('ACHIEVEMENTS'))}</span><b>${nB}/${ACHIEVEMENTS.length}</b></div><div id="bedrifter"></div>`;
+  // bandetiketterna: åtta platser, ▒ för de som saknas
+  const et = $('#etiketter');
+  for (const L of LABELS) {
+    const har = !!S.etiketter[L.id], ny = har && !S.sett.etik[L.id];
+    et.append(el('div', 'etk' + (har ? ' har' : '') + (ny ? ' ny' : ''), `<small>REEL ${pad(L.id)}</small><b>${har ? esc(L.text) : '▒▒▒▒▒▒'}</b>`));
+    if (har) S.sett.etik[L.id] = true;
+  }
+  // bedrifterna (samling.js)
+  const bx = $('#bedrifter');
+  for (const a of ACHIEVEMENTS) {
+    const har = !!S.bedrifter[a.id], ny = har && !S.sett.bedr[a.id];
+    bx.append(el('div', 'ach' + (har ? ' har' : '') + (ny ? ' ny' : ''), `<i>${har ? '★' : '☆'}</i><div><b>${esc(t(a.title))}</b><small>${esc(t(a.desc))}</small></div>`));
+    if (har) S.sett.bedr[a.id] = true;
+  }
+  save();
   const box = $('#docs');
   if (!docs.length) box.append(el('p', 'empty', esc(t('Nothing yet. Restore REEL 01 to open its canister.'))));
   for (const d of docs) {
@@ -312,12 +387,12 @@ function renderFiles() {
     box.append(b);
   }
 }
-async function openDoc(d) {
+async function openDoc(d, tillbaka = 'files') {
   const my = ++runId, g = glomda();
   ov.hidden = false; ov.className = 'doc-ov';
-  ov.innerHTML = `<div class="ov-top"><button class="x back">◀ ${esc(t('FILES'))}</button><span class="ov-t">${esc(skrubba(sub(d.name), g))}</span></div><div class="paper"><div class="docbody"></div></div>`;
+  ov.innerHTML = `<div class="ov-top"><button class="x back">◀ ${esc(t(tillbaka === 'crew' ? 'CREW' : 'FILES'))}</button><span class="ov-t">${esc(skrubba(sub(d.name), g))}</span></div><div class="paper"><div class="docbody"></div></div>`;
   const body = $('.docbody', ov);
-  const stang = () => { runId++; ov.hidden = true; ov.innerHTML = ''; ov.className = ''; show('files'); };
+  const stang = () => { runId++; ov.hidden = true; ov.innerHTML = ''; ov.className = ''; show(tillbaka); };
   $('.x', ov).onclick = stang;
   let snabb = false; body.onclick = () => { snabb = true; };
   for (const rad of d.lines) {
@@ -327,8 +402,8 @@ async function openDoc(d) {
     if (!snabb) { A.pip(2400, 0.01, 0.02, 'square'); await sleep0(180); }
   }
   if (my !== runId) return;
-  S.read[d.id] = true; save();
-  const b = el('button', 'vcr', esc(t('BACK TO FILES'))); b.onclick = stang; body.append(b);
+  S.read[d.id] = true; save(); kollaBedrifter();
+  const b = el('button', 'vcr', esc(t(tillbaka === 'crew' ? 'BACK TO CREW' : 'BACK TO FILES'))); b.onclick = stang; body.append(b);
 }
 
 // ---------- besättningen ----------
@@ -345,6 +420,24 @@ function renderCrew() {
     box.append(c);
     portratt($('canvas', c), w, gl);
   }
+  // E2: efter rulle 8 – Tallyns kort, en svärtad akt som öppnas som ett dokument
+  if (S.played[8]) {
+    const c = el('button', 'crewcard tallycard' + (S.sett.tally ? '' : ' ny'), `<canvas></canvas><div class="cc-t"><div class="hand">▒▒▒▒▒</div><div class="full">${esc(t('THE TALLY'))}</div><div class="role">SEAT 7 · ▒▒▒▒▒▒▒</div><div class="cst"><span class="bad">● ${esc(t('COUNTING'))}</span> · ${esc(t('OPEN FILE'))}</div></div>`);
+    box.append(c); tallyPortratt($('canvas', c));
+    c.onclick = () => { A.initAudio(); A.knapp(); openDoc(TALLY_FILE, 'crew'); };
+    S.sett.tally = true;
+  }
+  // E2: forumets frivilliga – samlas när man mött dem i tråden
+  const mott = mottaFrivilliga(), alla = Object.keys(BOARD);
+  view.append(el('div', 'sec-h', `<span>${esc(t('THE BOARD'))}</span><b>${esc(t('VOLUNTEERS MET'))} ${mott.size}/${alla.length}</b>`));
+  view.append(el('div', 'reelinfo', esc(t('The archive volunteers on /deepsig/ › /ringside/. You meet them in the thread as the reels come in.'))));
+  const bd = el('div', 'board'); view.append(bd);
+  for (const u of alla) {
+    const m = mott.has(u), ny = m && !S.sett.vol[u], spok = u === 'count_me_in' && S.played[8], bio = spok ? BOARD[u].bio2 : BOARD[u].bio;
+    bd.append(el('div', 'vol' + (m ? '' : ' okand') + (ny ? ' ny' : '') + (spok ? ' spok' : ''), m ? `<b style="color:${userCol(u)}">${esc(u)}</b><small>${esc(t(bio))}</small>` : `<b>▒▒▒▒▒▒▒▒</b><small>${esc(t('Not met yet.'))}</small>`));
+    if (m) S.sett.vol[u] = true;
+  }
+  save();
 }
 
 // ---------- inställningar ----------
@@ -354,6 +447,7 @@ function renderSettings() {
     <div class="set-row">${esc(t('Sound'))} <button class="vcr sm" id="snd">${esc(S.sound ? t('ON') : t('OFF'))}</button></div>
     <div class="set-row">${esc(t('Music'))} <button class="vcr sm" id="mus">${esc(S.music ? t('ON') : t('OFF'))}</button></div>
     <div class="set-row">${esc(t('Text speed'))} <button class="vcr sm" id="spd">${esc(S.fast ? t('FAST') : t('NORMAL'))}</button></div>
+    <div class="set-row">${esc(t('VHS look'))} ${nEtiketter() >= LABELS.length ? `<button class="vcr sm${S.look === 'broadcast' ? ' hot' : ''}" id="look">${esc(S.look === 'broadcast' ? t('BRIGHTWAVE BROADCAST') : t('STANDARD'))}</button>` : `<span class="dim">🔒 ${esc(t('{0}/{1} TAPE LABELS', nEtiketter(), LABELS.length))}</span>`}</div>
     <div class="set-row">${esc(t('Board handle'))} <span class="hand me">${esc(S.handle)}</span></div>
     <div class="set-row">${esc(t('Season pass'))} ${K.ager() ? `<span class="good">${esc(t('UNLOCKED'))}</span>` : `<button class="vcr sm hot" id="unl">🔒 ${esc(t('UNLOCK'))}</button>`}</div>
     ${app && !K.ager() ? `<div class="set-row">${esc(t('Restore purchase'))} <button class="vcr sm" id="rst">${esc(t('RESTORE'))}</button></div>` : ''}
@@ -365,6 +459,7 @@ function renderSettings() {
   $('#snd').onclick = () => { S.sound = !S.sound; A.setMuted(!S.sound); save(); A.knapp(); renderSettings(); };
   $('#mus').onclick = () => { S.music = !S.music; A.setMusikAv(!S.music); save(); A.knapp(); renderSettings(); };
   $('#spd').onclick = () => { S.fast = !S.fast; save(); A.knapp(); renderSettings(); };
+  if ($('#look')) $('#look').onclick = () => { S.look = S.look === 'broadcast' ? 'standard' : 'broadcast'; save(); A.knapp(true); renderSettings(); };
   $('#more').onclick = () => { A.knapp(); fler(); };
   if ($('#unl')) $('#unl').onclick = () => paywall(renderSettings);
   if ($('#rst')) $('#rst').onclick = async () => { $('#rst').textContent = '…'; const r = await K.aterstall(); $('#rst').textContent = r === 'ok' ? t('UNLOCKED') : r === 'inget' ? t('NOTHING TO RESTORE') : t('TRY AGAIN'); };
@@ -410,7 +505,7 @@ function openPuzzle(r) {
       // bästa resultatet sparas: ett hopp ersätts av en riktig lösning, fel räknas som minst, exakt en gång = exakt
       const f = S.pussel[r.id];
       S.pussel[r.id] = !f || (f.hoppat && !res.hoppat) ? { fel: res.fel || 0, hoppat: !!res.hoppat, exakt: !!res.exakt } : { fel: Math.min(f.fel, res.hoppat ? f.fel : res.fel || 0), hoppat: f.hoppat && !!res.hoppat, exakt: f.exakt || !!res.exakt };
-      save();
+      save(); kollaBedrifter();
       if (r.id === 1) stat('pussel1_klar');
       betygOgonblick('pussel', { ny: S.sessioner < 2 });
       setTimeout(() => { if (curPz === pz) play(r); }, 1100);
@@ -455,7 +550,7 @@ async function play(r) {
   const tid = await hamtaTider(); let filmNu = '';
   if (my !== runId) return;
   const filmAv = () => { film.pause(); film.hidden = true; film.removeAttribute('src'); filmNu = ''; };
-  feed?.stop(); feed = new Feed(cv); feed.tc = r.tc; feed.datum = dateStamp(r.date); feed.glomda = glomda();
+  feed?.stop(); feed = new Feed(cv); feed.look = S.look; feed.tc = r.tc; feed.datum = dateStamp(r.date); feed.glomda = glomda();
   feed.setScene(r.ev.find((e) => e.k === 'scene')?.o || r.scene); feed.resize(); feed.start(); A.nuSpelas(`REEL ${pad(r.id)} · ${t(r.title)}`);
   const onR = () => feed && feed.resize(); window.addEventListener('resize', onR);
   $('.feedwrap', ov).onclick = () => { A.initAudio(); skipNow && skipNow(); };
@@ -464,7 +559,8 @@ async function play(r) {
   A.setHum(0.5); A.setStatic(0.05);
   const line = (cls, html, col) => { const d = el('div', 'l ' + cls, html); if (col) d.style.color = col; chat.append(d); while (chat.children.length > 120) chat.firstChild.remove(); chat.scrollTop = chat.scrollHeight; };
   const sp = S.fast ? 0.55 : 1;
-  let sayIdx = 0;
+  let sayIdx = 0, etk = null;
+  const bortEtk = () => { etk?.remove(); etk = null; };
   await sleep(800);
   for (const e of r.ev) {
     if (my !== runId) return;
@@ -491,7 +587,8 @@ async function play(r) {
       line('note', esc(txt));
       await sleep(1400 * sp);
     } else if (e.k === 'tc') feed.tc = e.text;
-    else if (e.k === 'scene') feed.setScene(e.o);
+    else if (e.k === 'scene') { bortEtk(); feed.setScene(e.o); }
+    else if (e.k === 'label') etk = visaEtikett(r, e);
     else if (e.k === 'wait') await sleep(e.ms * sp);
     else if (e.k === 'fx') doFx(e.name, e.arg);
     else if (e.k === 'edit') {
@@ -499,12 +596,16 @@ async function play(r) {
       for (let i = 0; i <= txt.length; i += 2) { d.textContent = txt.slice(0, i + 2); await sleep0(18); if (my !== runId) return; }
       edit.scrollTop = edit.scrollHeight; A.pip(1800, 0.02, 0.02, 'triangle');
       await sleep(700 * sp);
-    } else if (e.k === 'log') { await logga(e, r, my); }
+    } else if (e.k === 'log') { bortEtk(); await logga(e, r, my); }
     if (my !== runId) return;
   }
   if (my !== runId) return;
+  bortEtk();
   const forstaGangen = !S.played[r.id];
-  S.played[r.id] = true; S.decoded[r.id] = true; save(); updateBadge();
+  S.played[r.id] = true; S.decoded[r.id] = true;
+  // premiären: en ny rulle sedd inom ett dygn från sändningen (bedriften SAME TIME NEXT WEEK)
+  if (forstaGangen && r.id >= 5 && nu() >= slappDatum(r.id) && nu() - slappDatum(r.id) < 864e5) S.premiar ||= r.id;
+  save(); updateBadge(); kollaBedrifter();
   if (r.id === 1 && forstaGangen) stat('forsta_vinst');
   if (forstaGangen) stat(`rulle${r.id}_klar`);
   low.innerHTML = `<div class="lt note">[ ${esc(t('END OF REEL'))} ]</div>`;
@@ -521,6 +622,21 @@ async function play(r) {
   // glada ögonblick: först notisfrågan (en gång, efter första rullen), annars kanske betygsfrågan
   if (forstaGangen && (Q.get('notisruta') === '1' || await NT.kanFraga())) notisRuta(foot);
   else if (forstaGangen) betygOgonblick('rulle', { ny: S.sessioner < 2 });
+}
+// E3: rullens gömda bandetikett syns i bilden tills nästa scen eller LOG; ett tryck och den är tagen
+function visaEtikett(r, e) {
+  const L = LABELS.find((l) => l.id === r.id);
+  if (!L || S.etiketter[r.id]) return null;
+  const b = el('button', 'etikett', `<span>${esc(L.text)}</span>`);
+  b.style.left = e.x * 100 + '%'; b.style.top = e.y * 100 + '%';
+  b.onclick = (ev) => {
+    ev.stopPropagation(); if (S.etiketter[r.id]) return;
+    S.etiketter[r.id] = Date.now(); save(); A.slutare(); feed?.fx('flash', 0.3);
+    b.classList.add('tagen'); setTimeout(() => b.remove(), 650);
+    toast(t('TAPE LABEL FOUND · {0}/{1}', nEtiketter(), LABELS.length), L.text); kollaBedrifter(); updateBadge();
+  };
+  $('.feedwrap', ov).append(b);
+  return b;
 }
 const MAN = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const dateStamp = (d) => { const [y, m, dd] = String(d).split('-'); return y ? `${MAN[+m - 1]} ${dd} ${y}` : ''; };
@@ -571,6 +687,7 @@ async function logga(e, r, my) {
   if (my !== runId) return;
   $('.log-tut', box)?.remove();
   const missade = e.folk.filter((w) => !loggade.has(w)), res = sparaLogg(e.id, loggade);
+  kollaBedrifter();
   for (const w of missade) { const b = knappar[w]; if (b) { b.classList.add('miss'); b.innerHTML = `<span class="tag">▒▒▒</span>`; } }
   const ut = $('.log-res', box);
   if (missade.length) { A.glomt(); feed.fx('glitch', 1.2); feed.fx('tracking', 0.8); ut.innerHTML = `<b class="bad">${esc(t(missade.length === 1 ? '1 FACE NOT LOGGED' : '{0} FACES NOT LOGGED', missade.length))}</b><span>${esc(t('The tape will forget them.'))}</span>`; }
@@ -598,6 +715,8 @@ async function share() {
   try { await navigator.clipboard.writeText(`${data.text} ${data.url}`); } catch { /* ok */ }
 }
 void share;
+
+kollaBedrifter(true);   // gamla sparfiler: det som redan är gjort låses upp tyst (syns som NEW på FILES)
 
 // ---------- test/genvägar: ?reel=2 spelar en rulle, ?pz=3 öppnar ett minispel, ?unlock=all, ?screen=crew ----------
 window.__sat = {
