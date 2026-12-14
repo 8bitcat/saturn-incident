@@ -3,10 +3,17 @@
 //   occult   – rulle 2: en stjärna blinkar bakom ringarna i morse; läs bokstäverna (svaret = word)
 //   clean    – rulle 3: gnugga bort bruset från rutan tills stolen syns, säg vem som sitter där (who)
 //   tally    – rulle 4: räkna strecken på röstkortet (marks), inte det BRIGHTWAVE säger (callers)
+//   headcount – rulle 5: räkna personerna i tagning ett och två (takes = [6, 5]); räknaren i hörnet ljuger (corner)
+//   splice   – rulle 6: byt plats på rutorna ur kojscenen tills de går i ordning (frames)
+//   drift    – rulle 7: tryck på stormens huvud i tre foton (head, tail = longituder), räkna ut dagen då det når svansen
+//   tune     – rulle 8: promofiltret + ratten tills bandet under promon tickar i streck (khz, filter), håll kvar
+// Rulle 5–8 är lite svårare och har hjälp så att ingen fastnar: ledtrådar efter fel (eller tid) och till sist
+// «SKIP · ROUGH CUT» som klipper in rullen ändå.
 // mountPuzzle(root, def, { onSolve, onFail, reelNr, namn }) → { stop(), solve() }   namn(who) = namnet som det syns (glömd → ▒▒▒)
+// onSolve({ fel, hoppat, exakt }): antal fel, om spelaren hoppade över, exakt = perfekt (TIMECODE på 00 rutor)
 import * as A from './audio.js';
 import { t } from './i18n.js';
-import { saturnDisc, figur } from './feed.js';
+import { saturnDisc, figur, Feed } from './feed.js';
 import { SIX } from './story.js';
 
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -19,11 +26,12 @@ export function mountPuzzle(root, def, { onSolve, onFail, reelNr, namn = (w) => 
   root.append(head);
   const sub = head.querySelector('.pz-sub'), nm = head.querySelector('.pz-name');
   const api = { stop() {}, solve: () => done() };
-  let solved = false;
-  const done = () => { if (solved) return; solved = true; api.stop(); A.stopTone(); A.setStatic(0); A.klar(); root.classList.add('pz-ok'); onSolve(); };
-  const fail = () => { A.fel(); onFail && onFail(); };
-  const F = { timecode, occult, clean, tally }[def.type];
-  if (F) F(root, def, { sub, nm, done, api, fail, namn });
+  let solved = false, nFel = 0, hj = null;
+  const done = (o = {}) => { if (solved) return; solved = true; api.stop(); hj?.stopp(); A.stopTone(); A.setStatic(0); A.klar(); root.classList.add('pz-ok'); onSolve({ fel: nFel, hoppat: !!o.hoppat, exakt: !!o.exakt }); };
+  const fail = () => { nFel++; A.fel(); onFail && onFail(); hj?.fel(); };
+  const hjalp = (ledtradar, o) => (hj = hjalpare(root, ledtradar, done, o));
+  const F = { timecode, occult, clean, tally, headcount, splice, drift, tune }[def.type];
+  if (F) F(root, def, { sub, nm, done, api, fail, namn, hjalp });
   else { sub.textContent = '…'; setTimeout(done, 400); }
   return api;
 }
@@ -87,7 +95,7 @@ function timecode(root, def, { sub, nm, done, api }) {
     ctx.fillStyle = '#f4f1e8'; ctx.font = `bold ${Math.round(w / 34)}px "Courier New", monospace`; ctx.textAlign = 'left';
     ctx.fillText(`${t('OFFSET')} ${fel >= 0 ? '+' : '−'}${String(Math.round(Math.abs(fel) * 30)).padStart(2, '0')} ${t('FRAMES')}`, w * 0.03, ay + ah + h * 0.065);
     A.setStatic(0.1 + Math.min(1, Math.abs(fel) * 3) * 0.3, 0.1);
-    if (lock >= 1) { run = false; done(); return; }
+    if (lock >= 1) { run = false; done({ exakt: Math.round(Math.abs(fel) * 30) === 0 }); return; }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
@@ -245,4 +253,258 @@ function tally(root, def, { sub, nm, done, api, fail }) {
   api.stop = () => A.setStatic(0);
   api.satt = (v) => { n = v; visa(); };   // (testerna)
   void tid;
+}
+
+// ---------- hjälpen i de nya pusslen: ingen ska fastna ----------
+// En ledtråd per fel (eller efter ledSek sekunder), och efter `fel` fel eller `sek` sekunder en knapp som klipper in
+// rullen ändå. Att hoppa räknas inte som perfekt (bandetiketter och bedrifter), men berättelsen går vidare.
+function hjalpare(root, ledtradar, done, { sek = 60, fel = 3, ledSek = [], visa: vid = () => {} } = {}) {
+  const box = el('div', 'pz-help'); root.append(box);
+  let n = 0, visad = -1, skipVisad = false;
+  const visa = (i) => {
+    i = Math.min(i, ledtradar.length - 1); if (i <= visad) return; visad = i;
+    let p = box.querySelector('.pz-hinttext'); if (!p) { p = el('p', 'pz-hinttext'); box.prepend(p); }
+    p.innerHTML = `<b>${t('HINT')}</b> ${ledtradar[i]}`; vid(i); A.pip(1500, 0.05, 0.04, 'triangle');
+  };
+  const skip = () => {
+    if (skipVisad) return; skipVisad = true;
+    const b = el('button', 'vcr pz-skip', `⏭ ${t('SKIP · USE A ROUGH CUT')}`); b.onclick = () => { A.knapp(); done({ hoppat: true }); };
+    box.append(b);
+  };
+  const tms = [setTimeout(skip, sek * 1000), ...ledSek.map((s2, i) => setTimeout(() => visa(i), s2 * 1000))];
+  return { fel() { n++; visa(n - 1); if (n >= fel) skip(); }, stopp() { tms.forEach(clearTimeout); }, visa, skip };
+}
+// räknare med − och + (HEADCOUNT, DRIFT)
+function raknare(root, label, start, max, onCh = () => {}) {
+  const rad = el('div', 'pz-count');
+  rad.innerHTML = `<button class="pz-key minus">−</button><div class="pz-num"><span>${start}</span><small>${label}</small></div><button class="pz-key plus">+</button>`;
+  root.append(rad);
+  let v = start; const sp = rad.querySelector('span');
+  const satt = (x) => { v = Math.max(0, Math.min(max, x)); sp.textContent = v; onCh(v); };
+  rad.querySelector('.minus').onclick = () => { A.knapp(); satt(v - 1); };
+  rad.querySelector('.plus').onclick = () => { A.knapp(); satt(v + 1); };
+  return { rad, get v() { return v; }, satt };
+}
+
+// ---------- HEADCOUNT: samma frukost två dagar i rad – sex, sedan fem ----------
+// Två bandrutor rullar bredvid varandra (riktiga Feed-bilder med tracking och gungande handkamera). Räknaren i hörnet
+// säger 6 i båda tagningarna – den ljuger. Eli syns i kanten med kameran och räknas.
+function headcount(root, def, { sub, nm, done, api, fail, hjalp }) {
+  nm.textContent = t('BREAKFAST · TAKE ONE / TAKE TWO');
+  sub.innerHTML = t('Two takes of the same breakfast, one day apart. <b>Count every person in each take</b> – the one holding the camera too. Do not trust the counter in the corner.');
+  const feeds = [], tm = [], rak = [];
+  def.takes.forEach((ant, i) => {
+    const folk = ant >= 6 ? SIX : SIX.filter((w) => w !== 'SAM').slice(0, ant);
+    const box = el('div', 'pz-take', `<div class="pz-takeh">${t('TAKE {0}', i + 1)} · DAY 1,43${i}</div>`);
+    const cv = el('canvas'); box.append(cv); root.append(box);
+    const f = new Feed(cv); f.tc = `HEADCOUNT ${def.corner}`; f.datum = 'FEB 01 2011'; f.staticBase = 0.12; f.playVisas = 0;
+    f.setScene({ s: 'kabin', folk }); f.t = i * 3.1; f.resize(); f.start(); feeds.push(f);
+    tm.push(setInterval(() => f.fx('tracking', 0.7 + Math.random() * 0.4), 2100 + i * 900));
+    rak.push(raknare(box, t('PEOPLE'), 0, 12));
+  });
+  const ok = el('button', 'vcr big', t('CONFIRM HEADCOUNT')); root.append(ok);
+  const msg = el('div', 'pz-msg'); root.append(msg);
+  hjalp([t('Count the camera operator too: Eli is at the right edge, holding the camera.'), t('Take one is the whole crew from the count-off. In take two, look along the table for seat five.')]);
+  ok.onclick = () => {
+    const [a, b] = rak.map((x) => x.v), [x, y] = def.takes;
+    if (a === x && b === y) { msg.textContent = t('Take one: {0}. Take two: {1}. The counter in the corner said {2} both times.', x, y, def.corner); done(); return; }
+    fail();
+    msg.textContent = a === x && b === def.corner ? t("That's what the counter in the corner says. Count the people in take two.") : t("{0} and {1} doesn't match the tape. Count again.", a, b);
+  };
+  const onR = () => feeds.forEach((f) => f.resize()); window.addEventListener('resize', onR);
+  A.setStatic(0.08);
+  api.stop = () => { feeds.forEach((f) => f.stop()); tm.forEach(clearInterval); window.removeEventListener('resize', onR); A.setStatic(0); };
+}
+
+// ---------- SPLICE: kojscenen är klippt i fel ordning ----------
+// Sex stillbilder ur scenen där Dale drar undan draperiet till koj sex. Tryck på två rutor för att byta plats på dem.
+// Draperiet öppnas lite mer för varje ruta; kantkoderna (räknade i streck) syns först efter andra ledtråden.
+const STRECK = (n) => '||||/ '.repeat(Math.floor(n / 5)) + '|'.repeat(n % 5);
+function splice(root, def, { sub, nm, done, api, fail, hjalp }) {
+  const N = def.frames || 6;
+  nm.textContent = t('BUNK SIX · SPLICED OUT OF ORDER');
+  sub.innerHTML = t('Somebody cut the bunk scene out of order. <b>Tap two frames to swap them</b> until the scene runs from the first frame to the last. Then check the splice.');
+  // stillbilderna ritas en gång med samma scen som rullen (feed.js «kojer»)
+  const bilder = Array.from({ length: N }, (_, k) => {
+    const cv = document.createElement('canvas'); cv.width = 480; cv.height = 270;
+    const f = new Feed(cv); f.playVisas = 0; f.datum = 'FEB 01 2011'; f.tc = `22:3${k}`; f.staticBase = 0.1; f.frozen = true; f.t = k * 0.5;
+    f.setScene({ s: 'kojer', folk: ['DALE', 'PRIYA'], dorr: k / (N - 1) }); f.draw();
+    return cv.toDataURL('image/png');
+  });
+  // blanda så att ingen ruta står rätt från början
+  const r = rng(N * 13 + 5); let ord = [...Array(N).keys()];
+  do { for (let i = N - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ord[i], ord[j]] = [ord[j], ord[i]]; } } while (ord.some((k, i) => k === i));
+  const remsa = el('div', 'pz-strip'); root.append(remsa);
+  let vald = -1, koder = false;
+  const rita = (bra = []) => {
+    remsa.innerHTML = '';
+    ord.forEach((k, i) => {
+      const b = el('button', 'pz-frame' + (i === vald ? ' sel' : '') + (bra[i] ? ' ok' : ''), `<img src="${bilder[k]}" alt=""><span class="pos">${i + 1}</span>${koder ? `<span class="kod">${STRECK(k + 1)}</span>` : ''}`);
+      b.dataset.k = k;
+      b.onclick = () => {
+        if (vald < 0) { vald = i; A.pip(1200, 0.03, 0.04, 'square'); rita(); return; }
+        if (vald !== i) { [ord[vald], ord[i]] = [ord[i], ord[vald]]; A.slutare(); }
+        vald = -1; rita();
+      };
+      remsa.append(b);
+    });
+  };
+  rita();
+  const ok = el('button', 'vcr big', t('CHECK THE SPLICE')); root.append(ok);
+  const msg = el('div', 'pz-msg'); root.append(msg);
+  hjalp([t('The curtain on bunk six opens a little more in every frame. In the first frame it is closed.'), t('Look under the frames: somebody counted the edge codes in tally marks.')], { visa: (i) => { if (i >= 1) { koder = true; rita(); } } });
+  ok.onclick = () => {
+    const bra = ord.map((k, i) => k === i), n = bra.filter(Boolean).length;
+    if (n === N) { msg.textContent = t('The curtain opens. The bunk is made.'); rita(bra); done(); return; }
+    fail(); msg.textContent = t('{0}/{1} frames in the right place.', n, N); rita(bra);
+  };
+  A.setStatic(0.05);
+  api.stop = () => A.setStatic(0);
+}
+
+// ---------- DRIFT: stormens huvud jagar sin egen svans ----------
+// Tre remsor av samma latitud (0–360° longitud), en vecka isär. Molnet går från svansen österut till huvudet (den ljusa
+// knuten). Spelaren trycker på huvudet i varje foto och räknar sedan ut hur många dagar efter sista fotot gapet blir noll.
+function drift(root, def, { sub, nm, done, api, fail, hjalp }) {
+  nm.textContent = t('WHITE STORM · THREE PHOTOS');
+  sub.innerHTML = t("Three photos of the storm's latitude, one week apart. <b>Tap the storm's head</b> – the bright knot at its front – in each photo. Then work out how many days after the last photo the head reaches its own tail.");
+  const { cv, ctx } = canvasBox(root, 0.9, 'pz-drift');
+  const NR = def.head.length, sp = [], hittad = Array(NR).fill(false);
+  let proj = false, dagar = 0, run = true;
+  const X0 = 0.05, XW = 0.9, rad = (i) => 0.07 + i * 0.235, RH = 0.14;   // remsornas läge (andel av bredd/höjd)
+  const xAv = (lon) => X0 + (((lon % 360) + 360) % 360) / 360 * XW;
+  const diff = (a, b) => { const d = (((a - b) % 360) + 540) % 360 - 180; return Math.abs(d); };
+  const fart = (def.head[NR - 1] - def.head[0]) / ((NR - 1) * 7), sfart = (def.tail[NR - 1] - def.tail[0]) / ((NR - 1) * 7);
+  // fasta blixtar (distraktioner) per remsa
+  const rr = rng(77), blixt = def.head.map(() => Array.from({ length: 3 }, () => 360 * rr()));
+  const remsa = (y, head, tail) => {
+    const w = cv.width, h = cv.height, y0 = y * h, hh = RH * h, x0 = X0 * w, xw = XW * w;
+    const gr = ctx.createLinearGradient(0, y0, 0, y0 + hh); gr.addColorStop(0, '#8a6f45'); gr.addColorStop(0.5, '#c9ad78'); gr.addColorStop(1, '#8a6f45');
+    ctx.fillStyle = gr; ctx.fillRect(x0, y0, xw, hh);
+    // molnbandet: från svansen österut till huvudet, tjockare mot huvudet
+    const lang = ((head - tail) % 360 + 360) % 360;
+    for (let d = 0; d <= lang; d += 1.5) {
+      const lon = tail + d, k = d / lang, x = x0 + xw * (((lon % 360) + 360) % 360) / 360;
+      ctx.fillStyle = `rgba(252,248,232,${0.15 + k * 0.6})`; const b = hh * (0.12 + k * 0.4);
+      ctx.fillRect(x, y0 + hh / 2 - b / 2 + Math.sin(lon * 0.3) * hh * 0.08, xw / 240 + 1, b);
+    }
+    // huvudet: den ljusa knuten
+    const hxx = xAv(head) * w;
+    const rg = ctx.createRadialGradient(hxx, y0 + hh / 2, 0, hxx, y0 + hh / 2, hh * 0.55); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.5, 'rgba(255,252,236,0.8)'); rg.addColorStop(1, 'rgba(255,252,236,0)');
+    ctx.fillStyle = rg; ctx.fillRect(hxx - hh, y0, hh * 2, hh);
+    return { y0, hh, hxx };
+  };
+  const loop = () => {
+    if (!run) return;
+    const w = cv.width, h = cv.height, tt = tid();
+    ctx.fillStyle = '#0b0a12'; ctx.fillRect(0, 0, w, h);
+    const fs = Math.round(w / 34);
+    for (let i = 0; i < NR; i++) {
+      const g0 = remsa(rad(i), def.head[i], def.tail[i]);
+      blixt[i].forEach((lon, j) => { if (Math.sin(tt * 3 + j * 2 + i) > 0.6) { ctx.fillStyle = 'rgba(200,230,255,0.9)'; ctx.fillRect(xAv(lon) * w - 1, g0.y0 + g0.hh * (0.25 + j * 0.2), 3, 3); } });
+      // gradnätet
+      ctx.fillStyle = 'rgba(20,16,30,0.55)'; ctx.font = `${Math.round(fs * 0.8)}px "Courier New", monospace`; ctx.textAlign = 'center';
+      for (let lon = 0; lon <= 360; lon += 30) { const x = xAv(lon === 360 ? 359.99 : lon) * w; ctx.fillRect(x, g0.y0, 1, g0.hh); if (lon % 90 === 0) { ctx.fillStyle = '#7d7890'; ctx.fillText(lon + '°', Math.min(w - fs, Math.max(fs, x)), g0.y0 + g0.hh + fs * 0.95); ctx.fillStyle = 'rgba(20,16,30,0.55)'; } }
+      ctx.textAlign = 'left'; ctx.fillStyle = '#f4f1e8'; ctx.font = `bold ${fs}px "Courier New", monospace`;
+      ctx.fillText(`DAY ${String(def.days[i]).replace(/(\d)(\d{3})$/, '$1,$2')}`, X0 * w, g0.y0 - fs * 0.35);
+      ctx.textAlign = 'right'; ctx.fillStyle = hittad[i] ? '#8ff0a4' : '#ffb347';
+      ctx.fillText(`${t('HEAD')} ${hittad[i] ? def.head[i] + '°' : '?'} · ${t('TAIL')} ${def.tail[i]}°`, (X0 + XW) * w, g0.y0 - fs * 0.35);
+      if (hittad[i]) { ctx.strokeStyle = '#8ff0a4'; ctx.lineWidth = Math.max(2, w / 200); ctx.beginPath(); ctx.arc(g0.hxx, g0.y0 + g0.hh / 2, g0.hh * 0.6, 0, 7); ctx.stroke(); }
+      else if (sp.length === i && Math.floor(tt * 2) % 2) { ctx.strokeStyle = 'rgba(255,79,176,0.8)'; ctx.lineWidth = 2; ctx.strokeRect(X0 * w - 2, g0.y0 - 2, XW * w + 4, g0.hh + 4); }
+    }
+    // prognosen (efter andra ledtråden): var huvudet och svansen är om «dagar» dagar
+    if (proj) {
+      const hh = def.head[NR - 1] + fart * dagar, tl = def.tail[NR - 1] + sfart * dagar, y = rad(NR) - 0.01;
+      ctx.globalAlpha = 0.75; const g0 = remsa(y, hh, tl); ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#3ff0ff'; ctx.setLineDash([4, 4]); ctx.strokeRect(X0 * w, g0.y0, XW * w, g0.hh); ctx.setLineDash([]);
+      ctx.fillStyle = '#3ff0ff'; ctx.textAlign = 'left'; ctx.font = `bold ${fs}px "Courier New", monospace`; ctx.fillText(t('FORECAST · +{0} DAYS', dagar), X0 * w, g0.y0 - fs * 0.35);
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  const msg = el('div', 'pz-msg'); root.append(msg);
+  const steg2 = el('div', 'pz-step2'); steg2.hidden = true; root.append(steg2);
+  steg2.append(el('p', 'pz-q', t('How many days after DAY {0} does the head reach the tail?', String(def.days[NR - 1]).replace(/(\d)(\d{3})$/, '$1,$2'))));
+  const rak = raknare(steg2, t('DAYS'), 0, 150, (v) => { dagar = v; inp.value = v; });
+  const sl = el('label', 'pz-slider', `<span>◀ ${t('DAYS')} ▶</span>`); const inp = el('input'); inp.type = 'range'; inp.min = 0; inp.max = 150; inp.value = 0; sl.append(inp); steg2.append(sl);
+  inp.oninput = () => { dagar = +inp.value; rak.satt(dagar); };
+  const ok = el('button', 'vcr big', t('PREDICT')); steg2.append(ok);
+  cv.addEventListener('pointerdown', (e) => {
+    const i = sp.length; if (i >= NR) return;
+    const b = cv.getBoundingClientRect(), fx = (e.clientX - b.left) / b.width, fy = (e.clientY - b.top) / b.height;
+    if (fy < rad(i) - 0.03 || fy > rad(i) + RH + 0.03) { msg.textContent = t('Tap the photo for DAY {0}.', String(def.days[i]).replace(/(\d)(\d{3})$/, '$1,$2')); return; }
+    const lon = (fx - X0) / XW * 360;
+    if (diff(lon, def.head[i]) <= 14) {
+      sp.push(lon); hittad[i] = true; A.slutare(); msg.textContent = '';
+      if (sp.length === NR) { steg2.hidden = false; msg.textContent = t('Head tracked in all three photos.'); }
+    } else { fail(); msg.textContent = diff(lon, def.tail[i]) <= 25 ? t("That's the tail – the thin end. The head is the bright knot at the front.") : t('Only cloud there. Find the brightest knot.'); }
+  });
+  hjalp([t('The gap runs from the head forward to the tail: 224°, then 196°, then 168°.'), t('The gap closes 28° every 7 days. How many days until it is zero? The forecast strip shows your answer.')], { visa: (i) => { if (i >= 1) proj = true; } });
+  ok.onclick = () => {
+    if (Math.abs(dagar - def.answer) <= def.tol) { msg.textContent = t('Day {0}. The head meets the tail. The day ends.', String(def.days[NR - 1] + def.answer).replace(/(\d)(\d{3})$/, '$1,$2')); run = false; done(); return; }
+    fail(); msg.textContent = t('On that day the head and the tail are still apart.');
+  };
+  api.stop = () => { run = false; };
+  api.mal = () => def.head.map((lon, i) => ({ x: xAv(lon), y: rad(i) + RH / 2 }));   // (testerna: var huvudena är)
+}
+
+// ---------- TUNE: radiobandet under promon ----------
+// Vattenfallet: frekvens 50–500 kHz åt höger, tiden rinner nedåt. Promon är breda skurar i talets takt. Promofiltret
+// dämpar dem när det står rätt, och då syns ett tunt band som blinkar i fyror – Saturnus radio som räknar i streck.
+// Ratten (frekvensen) och filtret ska stå rätt samtidigt en stund, då låser signalen.
+function tune(root, def, { sub, nm, done, api, hjalp }) {
+  nm.textContent = t('UNDER THE PROMO · RADIO BAND');
+  sub.innerHTML = t('The Brightwave promo is drowning something out. <b>Turn the promo filter</b> until the voice fades, then <b>sweep the dial</b> until you find the thin band that ticks. Hold it there.');
+  const { cv, ctx } = canvasBox(root, 0.62);
+  const m = meter(root, t('SIGNAL LOCK'));
+  const F0 = 50, F1 = 500, BIN = 150, RADER = 90;
+  const sl = (namn, min, max, v) => { const l = el('label', 'pz-slider', `<span>${namn}</span>`); const i = el('input'); i.type = 'range'; i.min = min; i.max = max; i.value = v; l.append(i); root.append(l); return i; };
+  const filt = sl(t('PROMO FILTER'), 0, 1000, 120), ratt = sl(`◀ ${t('DIAL')} ▶`, F0 * 10, F1 * 10, 4200);
+  const lasning = el('div', 'pz-readout'); root.append(lasning);
+  const wf = new Float32Array(BIN * RADER), bild = document.createElement('canvas'); bild.width = BIN; bild.height = RADER;
+  const bg = bild.getContext('2d'), px = bg.createImageData(BIN, RADER);
+  let run = true, lock = 0, last = tid(), tickVar = false;
+  const t0 = tid();
+  const loop = () => {
+    if (!run) return;
+    const n = tid(), dt = Math.min(0.1, n - last); last = n;
+    const fv = filt.value / 1000, khz = ratt.value / 10, el2 = n - t0;
+    const fk = Math.max(0, 1 - Math.abs(fv - def.filter) / 0.25);   // hur mycket promon dämpas (1 = helt rätt)
+    // tickandet: fyra tick à 0,3 s, sedan en paus – som streck på ett kort
+    const fas = el2 % 1.8, tick = fas < 1.2 && (fas % 0.3) < 0.13;
+    const naraK = Math.exp(-((khz - def.khz) ** 2) / (2 * 9 ** 2));
+    if (tick && !tickVar && naraK > 0.15) A.pip(2200, 0.03, 0.02 + 0.07 * naraK * (0.3 + 0.7 * fk), 'square');
+    tickVar = tick;
+    // ny rad överst i vattenfallet
+    wf.copyWithin(BIN, 0, BIN * (RADER - 1));
+    const tal = Math.max(0, Math.sin(el2 * 9.5) * Math.sin(el2 * 2.3 + 1)) ** 0.6;
+    for (let b = 0; b < BIN; b++) {
+      const f = F0 + (b / (BIN - 1)) * (F1 - F0);
+      const promo = tal * (Math.exp(-((f - 90) ** 2) / 1800) + 0.7 * Math.exp(-((f - 175) ** 2) / 2600) + 0.4 * Math.exp(-((f - 260) ** 2) / 3000)) * (1 - 0.92 * fk);
+      const skr = tick ? 0.34 * Math.exp(-((f - def.khz) ** 2) / 8) : 0;
+      wf[b] = Math.min(1, promo + skr + Math.random() * 0.09);
+    }
+    const w = cv.width, h = cv.height, d = px.data;
+    for (let i = 0; i < BIN * RADER; i++) {
+      const v = wf[i] < 0.05 ? 0 : wf[i], j = i * 4;
+      d[j] = 255 * Math.min(1, v * 2); d[j + 1] = 255 * Math.max(0, v - 0.35) * 1.5; d[j + 2] = v ? 70 + 185 * Math.min(1, v * 1.3) : 10; d[j + 3] = 255;
+    }
+    bg.putImageData(px, 0, 0);
+    ctx.fillStyle = '#05040a'; ctx.fillRect(0, 0, w, h);
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(bild, 0, 0, w, h * 0.86);
+    const nx = (khz - F0) / (F1 - F0) * w, inne = Math.abs(khz - def.khz) <= def.tol && Math.abs(fv - def.filter) <= def.ftol;
+    ctx.fillStyle = inne ? '#8ff0a4' : '#f4f1e8'; ctx.fillRect(nx - 1, 0, 2, h * 0.86);
+    ctx.fillStyle = '#12101c'; ctx.fillRect(0, h * 0.86, w, h * 0.14);
+    ctx.fillStyle = '#7d7890'; ctx.font = `${Math.round(w / 38)}px "Courier New", monospace`; ctx.textAlign = 'left';
+    for (const f of [100, 200, 300, 400]) { const x = (f - F0) / (F1 - F0) * w; ctx.fillRect(x, h * 0.86, 1, h * 0.03); ctx.fillText(`${f}`, x + 3, h * 0.97); }
+    ctx.textAlign = 'right'; ctx.fillStyle = '#3ff0ff'; ctx.fillText(`${khz.toFixed(1)} kHz`, w - 6, h * 0.97);
+    lock = Math.max(0, Math.min(1, lock + (inne ? dt / 1.5 : -dt / 0.8))); m.set(lock, inne);
+    lasning.textContent = `${t('PROMO')} ${Math.round((1 - 0.92 * fk) * 100)}% · ${naraK > 0.5 && fk > 0.6 ? (tick ? '| | | |' : '· · · ·') : '~ ~ ~ ~'}`;
+    A.setStatic(0.06 + (1 - fk) * 0.18, 0.1);
+    if (lock >= 1) { run = false; lasning.textContent = '||||  ||||  ||||  ' + t('It ticks in fours. Then a line through them.'); done(); return; }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  hjalp([t('First turn the PROMO FILTER until the bright bursts on the left fade away.'), t('Then sweep the DIAL slowly between 150 and 250 kHz. Look for a thin line that blinks in fours.')], { ledSek: [25, 40], sek: 55 });
+  api.stop = () => { run = false; A.setStatic(0); };
 }

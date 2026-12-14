@@ -26,7 +26,10 @@ const stat = (h) => { try { globalThis.stats8?.h(h); } catch { /* ok */ } };
 // ---------- sparfil ----------
 // log = { [LOG-id]: { DALE: true, … } } – vilka ansikten spelaren har loggat (unionen av alla genomspelningar: bandet
 // minns). missad = { PERSON: rullen där personen först glömdes }, aterfunnen = { PERSON: true } när hen hittats igen.
-const fresh = () => ({ v: 1, handle: '', decoded: {}, played: {}, read: {}, seen: {}, log: {}, missad: {}, aterfunnen: {}, sound: true, music: true, fast: false, runs: 0, sessioner: 0, loggat: false });
+// Utbyggnaden (rulle 5–8) lägger till fält; gamla sparfiler får dem från fresh() vid laddningen:
+//   pussel = { rulle: { fel, hoppat, exakt } } bästa resultatet per minispel
+const fresh = () => ({ v: 1, handle: '', decoded: {}, played: {}, read: {}, seen: {}, log: {}, missad: {}, aterfunnen: {}, sound: true, music: true, fast: false, runs: 0, sessioner: 0, loggat: false,
+  pussel: {} });
 let S;
 let fanns = false;
 try { const r = localStorage.getItem(SAVE_KEY); const j = JSON.parse(r || 'null'); fanns = !!j?.handle; S = { ...fresh(), ...(j && j.v ? j : {}) }; } catch { S = fresh(); }
@@ -402,8 +405,12 @@ function openPuzzle(r) {
   ov.innerHTML = `<div class="ov-top"><button class="x back">◀ ${esc(t('REELS'))}</button><span class="ov-t">REEL ${pad(r.id)} · ${esc(t(r.title))}</span></div><div class="pz"></div>`;
   const pz = curPz = mountPuzzle($('.pz', ov), r.puzzle, {
     reelNr: r.id, namn,
-    onSolve: () => {
-      S.decoded[r.id] = true; save();
+    onSolve: (res = {}) => {
+      S.decoded[r.id] = true;
+      // bästa resultatet sparas: ett hopp ersätts av en riktig lösning, fel räknas som minst, exakt en gång = exakt
+      const f = S.pussel[r.id];
+      S.pussel[r.id] = !f || (f.hoppat && !res.hoppat) ? { fel: res.fel || 0, hoppat: !!res.hoppat, exakt: !!res.exakt } : { fel: Math.min(f.fel, res.hoppat ? f.fel : res.fel || 0), hoppat: f.hoppat && !!res.hoppat, exakt: f.exakt || !!res.exakt };
+      save();
       if (r.id === 1) stat('pussel1_klar');
       betygOgonblick('pussel', { ny: S.sessioner < 2 });
       setTimeout(() => { if (curPz === pz) play(r); }, 1100);
