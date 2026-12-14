@@ -1,6 +1,8 @@
 // Notiser i iPhone-appen – samma kedja som 2011 Jupiter Incident (lokala notiser + bakgrundskoll, ingen server):
-//   1. Nytt avsnitt: varje rulle i COMING har ett släppdatum (config.js, en i veckan). Har spelaren sagt ja schemaläggs
-//      «Previously on SIX TO SATURN…» till den tiden. Schemat görs om vid varje start (datumet kan ha flyttats).
+//   1. Nytt avsnitt: varje rulle i COMING (5–12) har ett släppdatum (config.js, en i veckan från 2026-12-22). Har spelaren
+//      sagt ja schemaläggs «Previously on SIX TO SATURN… Reel 05 is on the air» till den tiden. Schemat görs om vid
+//      varje start (datumet kan ha flyttats). Rulle 5–8 ligger redan i appen och blir spelbara av sig själva vid
+//      datumet; i spelet kommer samma «Previously on…»-ruta när spelaren öppnar appen (main.js comeback).
 //   2. Släppnotis från bakgrundskollen (app/runners/kolla.js): version.json `notis` visas när en nyare version ligger ute.
 //   3. Aviserat släpp: version.json `nasta: { tid, notis }` schemaläggs som en lokal notis.
 //   4. Kom tillbaka: lämnar spelaren mitt i säsongen kommer en (1) påminnelse efter tre dygn. Den tas bort när appen öppnas.
@@ -38,7 +40,7 @@ async function schemalagg(id, at, title, body) {
 }
 // ett nytt avsnitt varje vecka
 async function avsnitt() {
-  for (const c of COMING) await schemalagg(ID_RULLE + c.id, slappDatum(c.id), 'SIX TO SATURN', `Previously on SIX TO SATURN… Reel ${c.id}: ${c.title} is restored. Log every face.`);
+  for (const c of COMING) await schemalagg(ID_RULLE + c.id, slappDatum(c.id), 'SIX TO SATURN', `Previously on SIX TO SATURN… Reel ${String(c.id).padStart(2, '0')} is on the air: ${c.title}. Log every face.`);
 }
 async function aviserat() {
   try {
