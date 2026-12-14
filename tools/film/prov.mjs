@@ -274,7 +274,10 @@ function klipp(tg) {
     inn.push('-i', path.join(ROSTUT, tg.namn + '.wav')); const i = inn.filter((x) => x === '-i').length - 1;
     const fx = tg.rad.radio ? 'highpass=f=300,lowpass=f=3400,acompressor=threshold=0.1:ratio=6,volume=1.6'
       : tg.rad.viska ? 'volume=0.55,aecho=0.8:0.7:120|260:0.35|0.2,lowpass=f=5000' : 'volume=1.2';
-    const foreMs = Math.round(fore * 1000), synk = tg.vem ? lappsynk(tg, foreMs) : 0;
+    // + rättning mätt direkt på munnen i bilden (tools/film/munsynk.py → tools/out/prov/munsynk.json; Carl 14 dec: «rösten
+    // är off på hur munnen rör sig» – LTX-ljudet visade sig inte vara vad munnen följer i alla tagningar)
+    const mun = fs.existsSync(path.join(UT, 'munsynk.json')) ? JSON.parse(fs.readFileSync(path.join(UT, 'munsynk.json'), 'utf8')) : {};
+    const foreMs = Math.round(fore * 1000), synk = tg.vem ? lappsynk(tg, foreMs) + (mun[tg.namn] || 0) : 0;
     if (synk) console.log(`${tg.namn}: rösten flyttas ${synk > 0 ? '+' : ''}${synk} ms till munnen`);
     fg.push(`[${i}:a]aresample=48000,aformat=channel_layouts=stereo,${fx},adelay=${Math.max(0, foreMs + synk)}:all=1[r]`); mix.push('[r]');
   }
