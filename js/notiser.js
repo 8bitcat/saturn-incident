@@ -15,7 +15,7 @@ const P = (() => { try { return window.Capacitor?.isNativePlatform?.() ? window.
 const LN = P?.LocalNotifications || null, BR = P?.BackgroundRunner || null;
 const WEBB = 'https://8bitcat.github.io/saturn-incident/version.json';
 const RUNNER = 'io.eightbitcat.saturn.kolla';
-const ID_TILLBAKA = 2011, ID_NASTA = 2012, ID_RULLE = 3000;   // 3000 + rullens id
+const ID_TILLBAKA = 2011, ID_NASTA = 2012, ID_RULLE = 3000, ID_DROPOUT = 2013;   // 3000 + rullens id
 const FRAGAT = 'saturn2011:notisfraga', NASTA = 'saturn2011:nasta';
 const DYGN = 86400000;
 
@@ -86,4 +86,12 @@ export async function begar() {
   globalThis.stats8?.h(pa ? 'notis_ja' : 'notis_nej');
   if (pa) { avsnitt(); aviserat(); }
   return pa ? 'ja' : 'nej';
+}
+
+// s1 (rapporten 17 dec): när dagens dropout är löst kommer en påminnelse nästa dag kl. 18 om att nästa remsa väntar
+export async function dropoutImorgon(fler = true) {
+  if (!LN || !(await tillstand())) return;
+  if (!fler) { try { await LN.cancel({ notifications: [{ id: ID_DROPOUT }] }); } catch { /* ok */ } return; }
+  const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(18, 0, 0, 0);
+  await schemalagg(ID_DROPOUT, d.getTime(), 'MERIDIAN DAILIES', "Today's dropout is ready: one more strip of the lost frame needs cleaning.");
 }

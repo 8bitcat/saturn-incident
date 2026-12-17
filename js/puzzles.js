@@ -20,9 +20,9 @@ const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls)
 const tid = () => performance.now() / 1000;
 function rng(seed) { let s = seed * 9301 + 49297; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); }
 
-export function mountPuzzle(root, def, { onSolve, onFail, reelNr, namn = (w) => w }) {
+export function mountPuzzle(root, def, { onSolve, onFail, reelNr, namn = (w) => w, rubrik = null }) {
   root.innerHTML = '';
-  const head = el('div', 'pz-head', `<div class="pz-title">${t('RESTORE · REEL {0}', String(reelNr).padStart(2, '0'))}</div><div class="pz-name"></div><div class="pz-sub"></div>`);
+  const head = el('div', 'pz-head', `<div class="pz-title">${rubrik || t('RESTORE · REEL {0}', String(reelNr).padStart(2, '0'))}</div><div class="pz-name"></div><div class="pz-sub"></div>`);
   root.append(head);
   const sub = head.querySelector('.pz-sub'), nm = head.querySelector('.pz-name');
   const api = { stop() {}, solve: () => done() };

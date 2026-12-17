@@ -16,6 +16,7 @@ import { startaAppuppdatering, appinfo, vidAppinfo } from './appuppdatering.js';
 import * as GC from './gc.js';
 import { startaLankar } from './lankar.js';
 import * as GD from './guide.js';
+import * as DO from './dropout.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -98,6 +99,8 @@ const VEM = {
   SAM: "who is that? the girl with the braids, writing on her hand. the crew list says five",
   ELI: "who is holding the camera? somebody has to be. the list says five",
 };
+const antalRemsor = () => Object.keys(S.dropout || {}).length;
+const dropoutIdag = () => !!S.played[1] && antalRemsor() < DO.REMSOR && !(S.dropout || {})[DO.dagNyckel(nu())];
 function allPosts() {
   const g = glomda(), out = INTRO_POSTS.map((p, i) => ({ k: 'i' + i, u: p[0], b: p[1] }));
   // efter rulle 8: count_me_in har «alltid» stått överst, ovanför trådstarten – och räknas som sett
@@ -105,6 +108,8 @@ function allPosts() {
   for (const r of REELS) {
     if (!S.played[r.id]) continue;
     r.posts.forEach((p, i) => out.push({ k: `r${r.id}:${i}`, u: p[0], b: p[1] }));
+    // s1: dagens dropout – ett inlägg per tvättad remsa, efter rulle 1
+    if (r.id === 1) DO.POSTS.slice(0, antalRemsor()).forEach((p, i) => out.push({ k: 'd:' + i, u: p[0], b: p[1] }));
     // s7: när Halcyon-dokumentet är läst kommenterar kat_static det efter rulle 4
     if (r.id === 4 && S.read.halcyon) out.push({ k: 'halcyon', u: 'kat_static', b: "Someone opened the Halcyon transfer sheet from the reel 4 canister. Same Kestrel, same recorder. If you weren't here for HALCYON_FDR.bin, that thread is still up: 2011 Jupiter Incident. Different planet. Same silence." });
     for (const w of SIX) {
@@ -132,7 +137,7 @@ function kollaBedrifter(tyst = false) {
 // NEW på flikarna: en ny rulle är sänd men inte öppnad, nya bedrifter/etiketter, Tallyns kort eller nya frivilliga
 function nyttMarken() {
   const ny = {
-    reels: REELS.some((r) => r.id >= 5 && slappt(r.id) && !S.played[r.id] && !S.oppnat[r.id]),
+    reels: REELS.some((r) => r.id >= 5 && slappt(r.id) && !S.played[r.id] && !S.oppnat[r.id]) || dropoutIdag(),
     files: ACHIEVEMENTS.some((a) => S.bedrifter[a.id] && !S.sett.bedr[a.id]) || LABELS.some((l) => S.etiketter[l.id] && !S.sett.etik[l.id]),
     crew: (!!S.played[8] && !S.sett.tally) || (!!S.played[1] && [...mottaFrivilliga()].some((u) => !S.sett.vol[u])),   // u6: inte NEW innan rulle 1
   };
@@ -271,8 +276,9 @@ function renderReels() {
   const nDone = REELS.filter((r) => S.played[r.id]).length, g = glomda();
   view.innerHTML = `<div class="sec-h"><span>MERIDIAN DAILIES</span><b>${esc(t('{0}/{1} RESTORED', nDone, ANTAL))}</b></div>
     <div class="reelinfo">${esc(t('Raw, unaired footage from SIX TO SATURN (Brightwave, 2011). Cancelled after six episodes "for technical reasons".'))}<br><span class="onTape">${esc(t('FACES ON TAPE'))} <b>${6 - g.size}/6</b></span> <span class="loop">LOOP 2,077</span></div>
-    <div id="reels"></div>`;
+    <div id="dropout"></div><div id="reels"></div>`;
   const box = $('#reels');
+  dropoutKort($('#dropout'));
   for (const r of REELS) {
     if (reelState(r) === 'coming') continue;
     const st = reelState(r), paid = K.last(r.id) && st !== 'done', miss = st === 'done' ? saknasPa(r) : [];
@@ -401,8 +407,11 @@ function renderFiles() {
     <div class="reelinfo">${esc(nE >= LABELS.length ? t('All eight found. Reward unlocked: the BRIGHTWAVE BROADCAST look – switch it on in SETUP.') : t('Every reel hides one tape label somewhere in the picture. Tap it when you see it. Find all eight for a reward.'))}</div><div id="etiketter"></div>
     <div class="sec-h"><span>${esc(t('FOUND IN THE CANISTERS'))}</span><b>${docs.length}/${DOCS.length}${nya ? ` · ${esc(t('{0} NEW', nya))}` : ''}</b></div>
     <div class="reelinfo">${esc(t('Paper that was packed with the reels. Each restored reel gives up what was in its canister.'))}</div><div id="docs"></div>
+    ${S.played[1] ? `<div class="sec-h"><span>${esc(t('THE LOST FRAME'))}</span><b>${antalRemsor()}/${DO.REMSOR}</b></div>
+    <div class="reelinfo">${esc(antalRemsor() >= DO.REMSOR ? t('Stuck to the leader of reel 1. Launch day, 2007. Count the shadows.') : t("Stuck to the leader of reel 1. Clean one strip a day in TODAY'S DROPOUT under REELS."))}</div><div class="lostframe"><canvas id="lostcv"></canvas></div>` : ''}
     <div class="sec-h"><span>${esc(t('ACHIEVEMENTS'))}</span><b>${nB}/${ACHIEVEMENTS.length}</b></div><div id="bedrifter"></div>
     ${GC.harGC() ? `<button class="vcr" id="gcfiles"><span class="ic">★</span>${esc(t('GAME CENTER'))}</button>` : ''}`;
+  if ($('#lostcv')) requestAnimationFrame(() => { const c = $('#lostcv'); if (c) DO.ritaRutan(c, antalRemsor(), SIX.filter((w) => !glomda().has(w))); });
   // bandetiketterna: åtta platser, ▒ för de som saknas
   const et = $('#etiketter');
   for (const L of LABELS) {
@@ -553,6 +562,38 @@ function fler() {
   ov.innerHTML = `<div class="ov-top"><button class="x back">✕</button><span class="ov-t">${esc(t('MORE FROM 8BITCAT'))}</span></div>
     <div class="more"><p class="fine">${esc(t('Our other games in the App Store.'))}</p>${MORE.filter((g) => g.id !== APP_ID && (!g.bara || g.bara === lang)).map((g) => `<a class="game" href="https://apps.apple.com/app/id${g.id}?pt=129555837&ct=saturnincident-flerspel&mt=8" target="_blank" rel="noopener"><img src="img/more/${g.id}.jpg" alt=""><span>${esc(g[lang] || g.en || g.sv)}</span><b>▶</b></a>`).join('')}</div>`;
   $('.x', ov).onclick = () => { ov.hidden = true; ov.innerHTML = ''; ov.className = ''; };
+}
+
+// ---------- s1: dagens dropout ----------
+function dropoutKort(ruta) {
+  if (!S.played[1]) return;
+  const n = antalRemsor();
+  if (n >= DO.REMSOR) { ruta.innerHTML = `<div class="dropout klar"><b>${esc(t('LOST FRAME RESTORED'))}</b><span>${esc(t('All {0} strips are clean. See FILES.', DO.REMSOR))}</span></div>`; return; }
+  if (!dropoutIdag()) {
+    const imorgon = new Date(nu()); imorgon.setHours(24, 0, 0, 0);
+    ruta.innerHTML = `<div class="dropout gjord"><small>${esc(t("TODAY'S DROPOUT"))} · ${n}/${DO.REMSOR}</small><b>${esc(t('DONE FOR TODAY'))}</b><span>${esc(t('Next strip in {0}', nedrakning(imorgon - nu())))}</span></div>`;
+    return;
+  }
+  const b = el('button', 'dropout', `<small>${esc(t("TODAY'S DROPOUT"))} · ${n}/${DO.REMSOR}</small><b>${esc(t('CLEAN A STRIP OF THE LOST FRAME'))}</b><span>${esc(t('One small restoration a day · about a minute'))}</span><i>▶</i>`);
+  b.id = 'dropgo'; b.onclick = () => { A.initAudio(); A.knapp(true); oppnaDropout(); };
+  ruta.append(b);
+}
+function oppnaDropout() {
+  const g = glomda(), dag = DO.dagNyckel(nu()), def = DO.dagensPussel(nu(), SIX.filter((w) => !g.has(w)));
+  A.setMusic(0); A.setHum(0.4); ov.hidden = false; ov.className = 'pz-ov';
+  ov.innerHTML = `<div class="ov-top"><button class="x back">◀ ${esc(t('REELS'))}</button><span class="ov-t">${esc(t("TODAY'S DROPOUT"))} · ${esc(t('STRIP {0} OF {1}', antalRemsor() + 1, DO.REMSOR))}</span></div><div class="pz"></div>`;
+  stat('dropout_oppnad');
+  const pz = curPz = mountPuzzle($('.pz', ov), def, {
+    reelNr: 0, namn, rubrik: esc(t("TODAY'S DROPOUT · {0}", dag)),
+    onSolve: () => {
+      S.dropout = { ...(S.dropout || {}), [dag]: Date.now() }; save(); updateBadge(); stat('dropout_klar');
+      NT.dropoutImorgon?.(antalRemsor() < DO.REMSOR);
+      $('.pz', ov)?.append(el('div', 'stampel', esc(t('STRIP {0} CLEAN', antalRemsor())))); A.slutare();
+      setTimeout(() => { if (curPz !== pz) return; curPz = null; closeOv(); show('thread'); }, 1500);
+    },
+    onFail: () => { ov.classList.add('shake'); setTimeout(() => ov.classList.remove('shake'), 300); },
+  });
+  $('.x', ov).onclick = () => { pz.stop(); curPz = null; closeOv(); };
 }
 
 // ---------- minispelet före rullen ----------
