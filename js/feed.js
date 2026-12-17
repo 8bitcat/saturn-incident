@@ -324,6 +324,8 @@ const SCENES = {
     g.save(); g.beginPath(); g.ellipse(120, 48, 92, 46, 0, 0, 7); g.clip();
     starfield(g, f, t, 0.7); saturnDisc(g, 132, 54, 30, 0.3, 1);
     if (s.storm !== false) { g.fillStyle = 'rgba(250,248,235,0.55)'; g.save(); g.beginPath(); g.arc(132, 54, 30, 0, 7); g.clip(); g.fillRect(100, 43 + Math.sin(t * 0.2), 64, 4); g.restore(); }
+    // s2 – frost med handavtryck som räknar ner (rulle 9): s.frost = antal händer
+    if (s.frost) { g.fillStyle = 'rgba(230,240,250,0.22)'; g.fillRect(28, 2, 184, 92); for (let i = 0; i < s.frost; i++) { const hx = 52 + i * 30, hy = 30 + (i % 2) * 14; g.fillStyle = 'rgba(8,10,16,0.55)'; g.fillRect(hx, hy, 9, 11); for (let k = 0; k < 4; k++) g.fillRect(hx + k * 2 + 1, hy - 5, 1, 5); g.fillRect(hx - 3, hy + 2, 3, 1); } }
     g.restore();
     g.strokeStyle = '#6a6a6e'; g.lineWidth = 5; g.beginPath(); g.ellipse(120, 48, 93, 47, 0, 0, 7); g.stroke();
     g.fillStyle = '#1d1d1f'; g.fillRect(-4, 100, W + 8, 40);
@@ -412,6 +414,32 @@ const SCENES = {
     const mx = 30 + ((t * 4) % 60), my = 104 - ((t * 4) % 60) * 0.3;
     g.fillStyle = '#d8d8d4'; g.fillRect(mx, my, 9, 2); g.fillRect(mx + 2, my - 2, 1, 6);
     g.fillStyle = Math.floor(t * 2) % 2 ? '#ff3a2a' : '#5a1a12'; g.fillRect(mx + 9, my, 1, 1);
+  },
+
+  // s2 – Enceladus förbiflygning: den vita månen med isgejsrar som pulserar, Saturnus stor i bakgrunden
+  enceladus(g, s, t, f) {
+    starfield(g, f, t);
+    saturnDisc(g, 205, 30, 70, 0.28, 0.55);
+    const cx = 92, cy = 118, r = 64;
+    g.fillStyle = '#dfe7ec'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+    g.fillStyle = '#b9c8d2'; for (let i = 0; i < 4; i++) g.fillRect(cx - 40 + i * 22, cy - r + 14 + i * 3, 14, 1);
+    const p = 0.55 + 0.45 * Math.sin(t * 2.2) * Math.sin(t * 0.7 + 1);
+    for (let j = 0; j < 4; j++) { const x = cx - 30 + j * 20, hh = 40 + 30 * p; g.fillStyle = `rgba(220,240,255,${0.18 + 0.25 * p})`; g.beginPath(); g.moveTo(x - 2, cy - r + 6); g.lineTo(x - 10 - 6 * p, cy - r + 6 - hh); g.lineTo(x + 10 + 6 * p, cy - r + 6 - hh); g.lineTo(x + 2, cy - r + 6); g.fill(); }
+    const mx = 170 - ((t * 5) % 90), my = 64;
+    g.fillStyle = '#d8d8d4'; g.fillRect(mx, my, 12, 3); g.fillRect(mx + 3, my - 3, 2, 9);
+    g.fillStyle = Math.floor(t * 2) % 2 ? '#ff3a2a' : '#5a1a12'; g.fillRect(mx + 12, my + 1, 1, 1);
+  },
+  // s2 – nordpolen ovanifrån: sexhörningen, en storm med sex raka sidor, som ett rum byggt för sex
+  pol(g, s, t, f) {
+    starfield(g, f, t, 0.5);
+    const cx = 120, cy = 70, R = 62;
+    g.fillStyle = '#c8b27a'; g.beginPath(); g.arc(cx, cy, R + 14, 0, 7); g.fill();
+    g.fillStyle = '#a99460'; g.beginPath(); g.arc(cx, cy, R + 4, 0, 7); g.fill();
+    g.save(); g.translate(cx, cy); g.rotate(t * 0.03);
+    g.fillStyle = '#4a6a8a'; g.beginPath(); for (let i = 0; i < 6; i++) { const v = i * Math.PI / 3; g[i ? 'lineTo' : 'moveTo'](R * 0.8 * Math.cos(v), R * 0.8 * Math.sin(v)); } g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(244,241,232,0.5)'; g.lineWidth = 1; g.stroke();
+    g.fillStyle = '#2a3a55'; g.beginPath(); g.arc(0, 0, 9, 0, 7); g.fill();
+    g.restore();
   },
 
   // röstlinjen i Burbank: rader av telefoner med blinkande lampor, operatörer i headset, streck på tavlan

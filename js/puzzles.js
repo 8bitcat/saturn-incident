@@ -30,7 +30,7 @@ export function mountPuzzle(root, def, { onSolve, onFail, reelNr, namn = (w) => 
   const done = (o = {}) => { if (solved) return; solved = true; api.stop(); hj?.stopp(); A.stopTone(); A.setStatic(0); A.klar(); root.classList.add('pz-ok'); onSolve({ fel: nFel, hoppat: !!o.hoppat, exakt: !!o.exakt }); };
   const fail = () => { nFel++; A.fel(); onFail && onFail(); hj?.fel(); };
   const hjalp = (ledtradar, o) => (hj = hjalpare(root, ledtradar, done, { ...o, nr: reelNr }));
-  const F = { timecode, occult, clean, tally, headcount, splice, drift, tune }[def.type];
+  const F = { timecode, occult, clean, tally, headcount, splice, drift, tune, plume, spokes, hexagon, rewind }[def.type];
   if (F) F(root, def, { sub, nm, done, api, fail, namn, hjalp });
   else { sub.textContent = '…'; setTimeout(done, 400); }
   return api;
@@ -523,4 +523,138 @@ function tune(root, def, { sub, nm, done, api, hjalp }) {
   requestAnimationFrame(loop);
   hjalp([t('First turn the PROMO FILTER until the bright bursts on the left fade away.'), t('Then sweep the DIAL slowly between 150 and 250 kHz. Look for a thin line that blinks in fours.')], { ledSek: [25, 40], sek: 55 });
   api.stop = () => { run = false; A.setStatic(0); };
+}
+
+// ---------- rulle 9–12 (s2, rapporten 17 dec): PLUME, SPOKES, HEXAGON, REWIND ----------
+// PLUME: Enceladus gejsrar pulserar oregelbundet. Tryck SHOOT när plymen är som ljusast (mätaren över strecket), tre gånger.
+function plume(root, def, { sub, nm, done, api, fail, hjalp }) {
+  nm.textContent = t('ENCELADUS · ICE GEYSERS');
+  sub.innerHTML = t('The geysers pulse. <b>Tap SHOOT</b> when the plume is at its brightest – the meter past the white line. Get {0} good frames.', def.shots);
+  const { cv, ctx } = canvasBox(root, 0.62);
+  const m = meter(root, t('FRAMES {0}/{1}', 0, def.shots));
+  const knapp = el('button', 'vcr big pz-shoot', `● ${t('SHOOT')}`); root.append(knapp);
+  hjalp([t('Watch the plume, not the button. It swells for a moment, then drops. Shoot at the top of the swell.'), t('The white line on the meter is the target. The plume crosses it about once every two seconds.')], { sek: 70, fel: 3, ledSek: [30] });
+  let run = true, ljus = 0, fick = 0, blixt = 0; const t0 = tid();
+  knapp.onclick = () => {
+    blixt = 1; A.slutare?.();
+    if (ljus >= def.top) { fick++; A.pip(1400, 0.06, 0.05, 'triangle'); m.label(t('FRAMES {0}/{1}', fick, def.shots)); m.set(fick / def.shots, true); if (fick >= def.shots) { run = false; done(); } }
+    else fail();
+  };
+  const loop = () => {
+    if (!run) return;
+    const n = tid() - t0, w = cv.width, h = cv.height;
+    ljus = Math.max(0, Math.sin(n * 3.1) * 0.55 + Math.sin(n * 1.27 + 1) * 0.35 + 0.1);
+    ctx.fillStyle = '#05040a'; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 60; i++) { ctx.fillStyle = `rgba(255,255,255,${0.2 + (i % 5) * 0.12})`; ctx.fillRect((i * 97) % w, (i * 53) % h, 2, 2); }
+    const cx = w * 0.5, cy = h * 0.78, r = w * 0.22;
+    ctx.fillStyle = '#e8eef2'; ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = 'rgba(160,190,210,0.5)'; for (let i = 0; i < 5; i++) ctx.fillRect(cx - r * 0.6 + i * r * 0.28, cy - r * 0.18, r * 0.08, 2);
+    for (let j = 0; j < 4; j++) { const x = cx - r * 0.45 + j * r * 0.3, hh = h * (0.25 + 0.45 * ljus) * (0.8 + 0.2 * Math.sin(n * 5 + j));
+      const gr = ctx.createLinearGradient(0, cy - r * 0.2, 0, cy - r * 0.2 - hh); gr.addColorStop(0, `rgba(220,240,255,${0.35 + 0.6 * ljus})`); gr.addColorStop(1, 'rgba(220,240,255,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(x - 3, cy - r * 0.2); ctx.lineTo(x - 14 - 20 * ljus, cy - r * 0.2 - hh); ctx.lineTo(x + 14 + 20 * ljus, cy - r * 0.2 - hh); ctx.lineTo(x + 3, cy - r * 0.2); ctx.fill(); }
+    // mätaren i hörnet
+    const mx = w * 0.92, mh = h * 0.7, my = h * 0.15;
+    ctx.fillStyle = '#1c1826'; ctx.fillRect(mx, my, w * 0.04, mh);
+    ctx.fillStyle = ljus >= def.top ? '#8ff0a4' : '#3ff0ff'; ctx.fillRect(mx, my + mh * (1 - Math.min(1, ljus)), w * 0.04, mh * Math.min(1, ljus));
+    ctx.fillStyle = '#fff'; ctx.fillRect(mx - 4, my + mh * (1 - def.top), w * 0.04 + 8, 2);
+    if (blixt > 0) { ctx.fillStyle = `rgba(255,255,255,${blixt * 0.6})`; ctx.fillRect(0, 0, w, h); blixt = Math.max(0, blixt - 0.08); }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  api.stop = () => { run = false; };
+}
+
+// SPOKES: mörka ekrar dyker upp på ringarna och bleknar på en dryg sekund. Tryck på dem innan de är borta.
+function spokes(root, def, { sub, nm, done, api, fail, hjalp }) {
+  nm.textContent = t('RING SPOKES · BEHIND MARCUS');
+  sub.innerHTML = t('Dark spokes form on the rings and fade within moments. <b>Tap each spoke</b> before it fades. Photograph {0}.', def.need);
+  const { cv, ctx } = canvasBox(root, 0.62);
+  const m = meter(root, t('SPOKES {0}/{1}', 0, def.need));
+  hjalp([t('The spokes appear on the bright ring band in the middle. Tap right on the dark streak.'), t('Tapping empty ring counts as a miss. Wait for a streak, then tap it.')], { sek: 75, fel: 4, ledSek: [35] });
+  let run = true, fick = 0, nasta = 0.6; const t0 = tid(), ekrar = [], r = rng(def.need * 13);
+  cv.addEventListener('pointerdown', (e) => {
+    if (!run) return;
+    const R = cv.getBoundingClientRect(), x = (e.clientX - R.left) / R.width * cv.width, y = (e.clientY - R.top) / R.height * cv.height;
+    const hit = ekrar.find((k) => !k.tagen && Math.abs(k.x - x) < cv.width * 0.06 && Math.abs(y - cv.height * 0.5) < cv.height * 0.2);
+    if (hit) { hit.tagen = true; fick++; A.pip(1500, 0.05, 0.05, 'triangle'); m.label(t('SPOKES {0}/{1}', fick, def.need)); m.set(fick / def.need, true); if (fick >= def.need) { run = false; done(); } }
+    else fail();
+  });
+  const loop = () => {
+    if (!run) return;
+    const n = tid() - t0, w = cv.width, h = cv.height;
+    if (n > nasta) { ekrar.push({ x: w * (0.1 + r() * 0.8), f: n, tagen: false }); nasta = n + 0.9 + r() * 0.9; }
+    ctx.fillStyle = '#05040a'; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 50; i++) { ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect((i * 89) % w, (i * 47) % h, 2, 2); }
+    const gr = ctx.createLinearGradient(0, h * 0.38, 0, h * 0.62); gr.addColorStop(0, 'rgba(217,199,154,0)'); gr.addColorStop(0.5, 'rgba(240,226,190,0.95)'); gr.addColorStop(1, 'rgba(217,199,154,0)');
+    ctx.fillStyle = gr; ctx.fillRect(0, h * 0.38, w, h * 0.24);
+    for (let i = ekrar.length - 1; i >= 0; i--) {
+      const k = ekrar[i], age = n - k.f, liv = def.liv;
+      if (age > liv || k.tagen && age > 0.3) { ekrar.splice(i, 1); continue; }
+      const a = k.tagen ? 0.9 : Math.min(1, age * 4) * (1 - age / liv);
+      ctx.fillStyle = k.tagen ? `rgba(143,240,164,${a})` : `rgba(40,28,18,${a})`; ctx.fillRect(k.x - w * 0.012, h * 0.39, w * 0.024, h * 0.22);
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  api.stop = () => { run = false; };
+}
+
+// HEXAGON: sexhörningen på nordpolen. Tryck hörnen medsols, med början i det som lyser, innan bilden bryts upp.
+function hexagon(root, def, { sub, nm, done, api, fail, hjalp }) {
+  nm.textContent = t('NORTH POLE · THE SIX-SIDED STORM');
+  sub.innerHTML = t('Trace the storm before the frame breaks up: <b>tap the six corners clockwise</b>, starting with the one that glows.');
+  const { cv, ctx } = canvasBox(root, 0.75);
+  const m = meter(root, t('FRAME'));
+  hjalp([t('Start at the glowing corner and go round like a clock: right, then down.'), t('A wrong corner starts the trace over. The frame holds for {0} seconds.', def.sek)], { sek: 80, fel: 3, ledSek: [30] });
+  let run = true, steg = 0; const start = def.start % 6; let t0 = tid();
+  const hornen = () => { const w = cv.width, h = cv.height, R = Math.min(w, h) * 0.34; return Array.from({ length: 6 }, (_, i) => { const v = -Math.PI / 2 + i * Math.PI / 3; return [w / 2 + R * Math.cos(v), h / 2 + R * Math.sin(v)]; }); };
+  cv.addEventListener('pointerdown', (e) => {
+    if (!run) return;
+    const R = cv.getBoundingClientRect(), x = (e.clientX - R.left) / R.width * cv.width, y = (e.clientY - R.top) / R.height * cv.height;
+    const H = hornen(), mal = H[(start + steg) % 6];
+    if (Math.hypot(mal[0] - x, mal[1] - y) < cv.width * 0.09) { steg++; A.pip(900 + steg * 120, 0.05, 0.05, 'triangle'); if (steg >= 6) { run = false; done(); } }
+    else if (H.some(([hx, hy]) => Math.hypot(hx - x, hy - y) < cv.width * 0.09)) { steg = 0; t0 = tid(); fail(); }
+  });
+  const loop = () => {
+    if (!run) return;
+    const w = cv.width, h = cv.height, kvar = 1 - (tid() - t0) / def.sek;
+    if (kvar <= 0) { steg = 0; t0 = tid(); fail(); }
+    m.set(kvar, kvar > 0.35);
+    ctx.fillStyle = '#0a0d14'; ctx.fillRect(0, 0, w, h);
+    const H = hornen();
+    ctx.fillStyle = '#c8b27a'; ctx.beginPath(); ctx.arc(w / 2, h / 2, Math.min(w, h) * 0.46, 0, 7); ctx.fill();
+    ctx.fillStyle = '#4a6a8a'; ctx.beginPath(); H.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x, y)); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#8ff0a4'; ctx.lineWidth = Math.max(2, w / 160); ctx.beginPath();
+    for (let i = 0; i <= steg && i < 6; i++) { const [x, y] = H[(start + i) % 6]; ctx[i ? 'lineTo' : 'moveTo'](x, y); } if (steg >= 1) ctx.stroke();
+    H.forEach(([x, y], i) => { const nr = (i - start + 6) % 6, nastaHorn = nr === steg; ctx.fillStyle = nr < steg ? '#8ff0a4' : nastaHorn && steg === 0 ? `rgba(255,79,176,${0.6 + 0.4 * Math.sin(tid() * 8)})` : 'rgba(244,241,232,0.55)'; ctx.beginPath(); ctx.arc(x, y, w * 0.025, 0, 7); ctx.fill(); });
+    // bilden bryts upp när tiden rinner ut
+    const brus = Math.max(0, 0.5 - kvar) * 2;
+    for (let i = 0; i < brus * 400; i++) { const v = Math.random() * 255 | 0; ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fillRect(Math.random() * w, Math.random() * h, 4, 2); }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  api.stop = () => { run = false; };
+}
+
+// REWIND: håll REW tills bandräknaren står på början. Släpper man glider bandet framåt igen.
+function rewind(root, def, { sub, nm, done, api, hjalp }) {
+  nm.textContent = t('REWIND TO THE FIRST FRAME');
+  sub.innerHTML = t('The last reel only plays from the start. <b>Hold ◀◀ REW</b> until the counter reads 0000. If you let go, the tape creeps forward again.');
+  const vis = el('div', 'pz-counter', '1463'); root.append(vis);
+  const m = meter(root, t('REWIND'));
+  const knapp = el('button', 'vcr big pz-rew', `◀◀ ${t('REW')}`); root.append(knapp);
+  hjalp([t('Press and keep your finger on the button. It takes a few seconds.')], { sek: 60, fel: 9, ledSek: [12] });
+  let run = true, hall = false, v = 1, last = tid();
+  const ned = (e) => { e.preventDefault(); hall = true; A.rewind?.(); }, upp = () => { hall = false; };
+  knapp.addEventListener('pointerdown', ned); knapp.addEventListener('pointerup', upp); knapp.addEventListener('pointerleave', upp); knapp.addEventListener('pointercancel', upp);
+  const loop = () => {
+    if (!run) return;
+    const n = tid(), dt = Math.min(0.1, n - last); last = n;
+    v = Math.max(0, Math.min(1, v + (hall ? -dt / def.sek : dt / 8)));
+    vis.textContent = String(Math.round(v * 1463)).padStart(4, '0'); m.set(1 - v, hall);
+    if (v <= 0) { run = false; done(); return; }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  api.stop = () => { run = false; };
 }

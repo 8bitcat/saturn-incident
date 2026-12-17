@@ -36,7 +36,7 @@ export function dagensPussel(ms, vem) {
 // den förlorade rutan: kabinen på uppskjutningsdagen. Otvättade remsor är brus.
 export function ritaRutan(cv, remsor, folk) {
   const f = new Feed(cv);
-  f.setScene({ s: 'kabin', folk }); f.tc = 'DAY 0 · 03:14'; f.datum = 'AUG 16 2007'; f.frozen = true; f.playVisas = 0;
+  f.setScene({ s: 'kabin', folk }); f.tc = 'DAY 0 · 03:14'; f.datum = 'JUN 14 2007'; f.frozen = true; f.playVisas = 0;
   f.resize(); f.draw();
   const g = cv.getContext('2d'), w = cv.width, h = cv.height, sh = h / REMSOR, r = rng(remsor + 7);
   for (let i = remsor; i < REMSOR; i++) {

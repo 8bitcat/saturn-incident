@@ -470,3 +470,17 @@ button.dropout { cursor: pointer; box-shadow: 0 0 14px rgba(63,240,255,0.15); }
 .dropout.gjord, .dropout.klar { border-style: solid; border-color: var(--line); opacity: 0.8; }
 .lostframe { aspect-ratio: 16 / 9; margin: 0 0 14px; border: 1px solid #000; border-radius: 6px; overflow: hidden; background: #000; }
 .lostframe canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+
+/* s2: rulle 9–12 */
+.pz-shoot, .pz-rew { margin-top: 8px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pz-counter { margin: 10px auto; padding: 8px 18px; font: 44px var(--tv); letter-spacing: 0.15em; color: var(--cyan); background: #05040a; border: 1px solid var(--line); border-radius: 6px; text-shadow: 0 0 10px rgba(63,240,255,0.6); width: max-content; }
+
+/* s2: sluten */
+.slut-ov { background: #050408; }
+.slut { flex: 1; overflow-y: auto; padding: 24px 18px 40px; max-width: 560px; margin: 0 auto; width: 100%; }
+.slut-t p { margin: 0 0 14px; font-size: 15px; line-height: 1.55; color: #e8e2f0; }
+.slut-t p.last { font: 22px var(--hand); color: var(--cream); }
+.slut-t p.efter { font-size: 12px; letter-spacing: 0.06em; color: var(--cyan); }
+.slut-t hr { border: 0; border-top: 1px dashed var(--line); margin: 20px 0; }
+.slut-t .vcr { width: 100%; margin-top: 10px; }
+.bumper.slutval h3 { font-size: 26px; color: var(--pink); }

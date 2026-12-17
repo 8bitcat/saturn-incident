@@ -4,7 +4,7 @@
 // All text går genom t() (js/i18n.js). Spelets texter är engelska.
 import { VERSION, SAVE_KEY, APP_ID, slappDatum, slappt, nu } from './config.js';
 import { t } from './i18n.js';
-import { REELS, COMING, INTRO_POSTS, DOCS, CREW, SIX, LABELS, BOARD, ALWAYS_POST } from './story.js';
+import { REELS, COMING, INTRO_POSTS, DOCS, CREW, SIX, LABELS, BOARD, ALWAYS_POST, ENDINGS } from './story.js';
 import { Feed, portratt, tallyPortratt } from './feed.js';
 import { ACHIEVEMENTS, TALLY_FILE } from './samling.js';
 import { mountPuzzle } from './puzzles.js';
@@ -105,6 +105,7 @@ function allPosts() {
   const g = glomda(), out = INTRO_POSTS.map((p, i) => ({ k: 'i' + i, u: p[0], b: p[1] }));
   // efter rulle 8: count_me_in har «alltid» stått överst, ovanför trådstarten – och räknas som sett
   if (S.played[8]) { out.unshift({ k: 'alltid', u: ALWAYS_POST[0], b: ALWAYS_POST[1] }); S.seen.alltid = true; }
+  const slutPosts = S.ending && ENDINGS[S.ending] ? ENDINGS[S.ending].posts.map((p, i) => ({ k: `slut:${S.ending}:${i}`, u: p[0], b: p[1] })) : [];
   for (const r of REELS) {
     if (!S.played[r.id]) continue;
     r.posts.forEach((p, i) => out.push({ k: `r${r.id}:${i}`, u: p[0], b: p[1] }));
@@ -118,6 +119,7 @@ function allPosts() {
       else if (S.aterfunnen[w]) out.push({ k: 'f:' + w, u: 'kat_static', b: `Oh. It's ${CREW[w].name === 'MOOSE' ? 'Marcus' : CREW[w].full.replace(/^Capt\. |^Dr\. /, '').split(' ')[0]}. ${CREW[w].full}. How did all of us forget?` });
     }
   }
+  out.push(...slutPosts);
   return out;
 }
 const nyaPosts = () => allPosts().filter((p) => !S.seen[p.k]).length;
@@ -361,7 +363,7 @@ async function paywall(after, kalla = 'annat') {
 let threadAnim = 0;
 async function renderThread() {
   const my = ++threadAnim, g = glomda();
-  view.innerHTML = `<div class="th-h"><b>/deepsig/</b> › /ringside/ – ${esc(t('MERIDIAN DAILIES restoration'))}<br>${esc(t('posting as'))} <b class="me">${esc(S.handle)}</b></div><div id="posts"></div>`;
+  view.innerHTML = `<div class="th-h"><b>/deepsig/</b> › /ringside/ – ${esc(t('MERIDIAN DAILIES restoration'))}<br>${esc(t('posting as'))} <b class="me">${S.ending === 'keep' ? '▒▒▒▒▒▒' : esc(S.handle)}</b></div><div id="posts"></div>`;
   const box = $('#posts'), posts = allPosts();
   const addPost = (p, i) => {
     const u = sub(p.u), ago = Math.max(1, (posts.length - i) * 7 + (u.length % 5));
@@ -408,7 +410,7 @@ function renderFiles() {
     <div class="sec-h"><span>${esc(t('FOUND IN THE CANISTERS'))}</span><b>${docs.length}/${DOCS.length}${nya ? ` · ${esc(t('{0} NEW', nya))}` : ''}</b></div>
     <div class="reelinfo">${esc(t('Paper that was packed with the reels. Each restored reel gives up what was in its canister.'))}</div><div id="docs"></div>
     ${S.played[1] ? `<div class="sec-h"><span>${esc(t('THE LOST FRAME'))}</span><b>${antalRemsor()}/${DO.REMSOR}</b></div>
-    <div class="reelinfo">${esc(antalRemsor() >= DO.REMSOR ? t('Stuck to the leader of reel 1. Launch day, 2007. Count the shadows.') : t("Stuck to the leader of reel 1. Clean one strip a day in TODAY'S DROPOUT under REELS."))}</div><div class="lostframe"><canvas id="lostcv"></canvas></div>` : ''}
+    <div class="reelinfo">${esc(antalRemsor() >= DO.REMSOR ? t('Stuck to the leader of reel 1. Launch day, June 2007. Count the shadows.') : t("Stuck to the leader of reel 1. Clean one strip a day in TODAY'S DROPOUT under REELS."))}</div><div class="lostframe"><canvas id="lostcv"></canvas></div>` : ''}
     <div class="sec-h"><span>${esc(t('ACHIEVEMENTS'))}</span><b>${nB}/${ACHIEVEMENTS.length}</b></div><div id="bedrifter"></div>
     ${GC.harGC() ? `<button class="vcr" id="gcfiles"><span class="ic">★</span>${esc(t('GAME CENTER'))}</button>` : ''}`;
   if ($('#lostcv')) requestAnimationFrame(() => { const c = $('#lostcv'); if (c) DO.ritaRutan(c, antalRemsor(), SIX.filter((w) => !glomda().has(w))); });
@@ -562,6 +564,36 @@ function fler() {
   ov.innerHTML = `<div class="ov-top"><button class="x back">✕</button><span class="ov-t">${esc(t('MORE FROM 8BITCAT'))}</span></div>
     <div class="more"><p class="fine">${esc(t('Our other games in the App Store.'))}</p>${MORE.filter((g) => g.id !== APP_ID && (!g.bara || g.bara === lang)).map((g) => `<a class="game" href="https://apps.apple.com/app/id${g.id}?pt=129555837&ct=saturnincident-flerspel&mt=8" target="_blank" rel="noopener"><img src="img/more/${g.id}.jpg" alt=""><span>${esc(g[lang] || g.en || g.sv)}</span><b>▶</b></a>`).join('')}</div>`;
   $('.x', ov).onclick = () => { ov.hidden = true; ov.innerHTML = ''; ov.className = ''; };
+}
+
+// ---------- s2: valet efter rulle 12 och sluten ----------
+function slutVal(r, my) {
+  const alla = glomda().size === 0;
+  const m = el('div', 'modal', `<div class="bumper slutval"><small>BRIGHTWAVE · ${esc(t('THE LAST VOTE'))}</small><h3>${esc(S.handle)}</h3>
+    <p>${esc(t('Keep the reels, and the crew stays on tape – remembered, looping the same Tuesday. Wipe them, and the loop ends. Nobody remembers anyone.'))}</p>
+    <button class="vcr big" id="slutkeep"><span class="ic">●</span>${esc(alla ? t('KEEP THE REELS') : t('KEEP THE REELS (FIVE)'))}</button>
+    <button class="vcr" id="sluterase"><span class="ic">⏏</span>${esc(t('WIPE THE REELS'))}</button>
+    ${alla ? '' : `<p class="fine">${esc(t('Not everyone is on tape. Replay their reel to bring them back before you choose.'))}</p>`}</div>`);
+  ov.append(m); A.bling(); stat('slutval_visat');
+  $('#slutkeep', m).onclick = () => { A.knapp(true); m.remove(); slut('keep', my); };
+  $('#sluterase', m).onclick = () => { A.knapp(); m.remove(); slut('erase', my); };
+}
+async function slut(kind, my) {
+  const E = ENDINGS[kind];
+  S.ending = kind; S.endings = { ...(S.endings || {}), [kind]: Date.now() }; save(); stat('slut_' + kind); kollaBedrifter(); updateBadge();
+  feed?.stop(); A.setStatic(0.05);
+  ov.className = 'slut-ov';
+  ov.innerHTML = `<div class="ov-top"><span class="ov-t">${esc(t(E.title))}</span></div><div class="slut"><div class="slut-t"></div></div>`;
+  const box = $('.slut-t', ov), rad = async (txt, cls = '') => { const d = el('p', cls); box.append(d); const s2 = sub(t(txt)); for (let i = 0; i <= s2.length; i += 2) { if (my !== runId) return; d.textContent = s2.slice(0, i + 2); await sleep0(S.fast ? 4 : 22); } await sleep0(S.fast ? 150 : 700); };
+  for (const x of E.text) await rad(x);
+  await rad(E.last, 'last');
+  box.append(el('hr'));
+  for (const x of ENDINGS.efter) await rad(x, 'efter');
+  if (my !== runId) return;
+  const j = el('a', 'vcr', `<span class="ic">▶</span>${esc(t('HALCYON · 2011 JUPITER INCIDENT'))}`); j.href = 'https://apps.apple.com/app/id6843643256?pt=129555837&ct=saturnincident-slut&mt=8'; j.target = '_blank'; j.rel = 'noopener'; j.onclick = () => stat('jupiter_lank_slut');
+  const tr = el('button', 'vcr big', `<span class="ic">☰</span>${esc(t('OPEN THREAD'))}`); tr.id = 'slutThread'; tr.onclick = () => { A.knapp(); ov.hidden = true; ov.innerHTML = ''; ov.className = ''; show('thread'); };
+  const bk = el('button', 'vcr', `<span class="ic">⏏</span>${esc(t('BACK TO REELS'))}`); bk.onclick = () => { A.knapp(); closeOv(); show('reels'); };
+  box.append(tr, j, bk);
 }
 
 // ---------- s1: dagens dropout ----------
@@ -732,6 +764,8 @@ async function play(r, { spola = false } = {}) {
   const rutan = rutaAv(cv, r);   // s5: rutan tas innan bandet spolas, knappen nedan delar den
   feed.fx('rewind'); A.rewind(); await sleep0(S.fast ? 400 : 1500);
   if (my !== runId) return;
+  // s2: sista rullen slutar med valet, inte med knapparna
+  if (r.ending) { slutVal(r, my); return; }
   const foot = el('div', 'ov-foot'); ov.append(foot);
   const stopFeed = () => { feed.stop(); window.removeEventListener('resize', onR); };
   const nNew = nyaPosts(), nx = nextReel();
