@@ -1,4 +1,4 @@
-export const VERSION = '1.0.3';
+export const VERSION = '1.0.4';
 export const SHARE_URL = 'https://8bitcat.github.io/saturn-incident/';
 export const SAVE_KEY = 'saturn2011:save'; // 8bitcat.github.io delar localStorage mellan spelen – håll prefixet
 export const APP_ID = '6845260554';        // 2011 Saturn Incident i App Store Connect (codemagic.yaml)
