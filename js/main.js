@@ -620,14 +620,22 @@ async function play(r) {
   const foot = el('div', 'ov-foot'); ov.append(foot);
   const stopFeed = () => { feed.stop(); window.removeEventListener('resize', onR); };
   const nNew = nyaPosts(), nx = nextReel();
-  const bt = el('button', 'vcr big', `<span class="ic">☰</span>${esc(nNew > 0 ? t('OPEN THREAD ({0} new)', nNew) : t('OPEN THREAD'))}`); bt.id = 'footThread';
+  // rapporten 17 dec (u1): när nästa rulle redan går att spela är den den stora knappen, och en rad säger vad som väntar.
+  // Förut var OPEN THREAD störst och notisfrågan («every Tuesday») kom efter rulle 1 – 40 % klarade rulle 1, 5 % rulle 2.
+  const bt = el('button', nx ? 'vcr' : 'vcr big', `<span class="ic">☰</span>${esc(nNew > 0 ? t('OPEN THREAD ({0} new)', nNew) : t('OPEN THREAD'))}`); bt.id = 'footThread';
   bt.onclick = () => { A.knapp(); stopFeed(); ov.hidden = true; ov.innerHTML = ''; ov.className = ''; show('thread'); };
+  if (nx) {
+    const redo = REELS.filter((x) => slappt(x.id) && !S.played[x.id]).length, kom = nastaAvsnitt();
+    foot.append(el('div', 'nextep redo', `<small>${esc(t('REEL {0} IS READY NOW', pad(nx.id)))}</small><b>${esc(redo > 1 ? t('{0} MORE REELS TONIGHT', redo) : t('ONE MORE REEL TONIGHT'))}</b>${kom ? `<span>${esc(t('Reel {0} airs {1}', pad(kom.id), sandDag(slappDatum(kom.id))))}</span>` : ''}`));
+    const bn = el('button', 'vcr big', `<span class="ic">▶</span>${esc(t('NEXT: REEL {0}', pad(nx.id)))}<small>${esc(t(nx.title))}</small>`); bn.id = 'footNext'; bn.onclick = () => { A.knapp(); stopFeed(); show('reels'); openReel(nx); }; foot.append(bn);
+  }
   foot.append(bt);
-  if (nx) { const bn = el('button', 'vcr', `<span class="ic">▶</span>${esc(t('NEXT: REEL {0}', pad(nx.id)))}`); bn.id = 'footNext'; bn.onclick = () => { A.knapp(); stopFeed(); show('reels'); openReel(nx); }; foot.append(bn); }
+  if (nx) { /* nästa rulle ovan */ }
   else if (S.played[4] && nastaAvsnitt()) { const c = nastaAvsnitt(); foot.append(el('div', 'nextep', `<small>${esc(t('NEXT EPISODE'))}</small><b>REEL ${pad(c.id)} · ${esc(t(c.title))}</b><span>${esc(nedrakning(slappDatum(c.id) - nu()))}</span>`)); }
   const bb = el('button', 'vcr', `<span class="ic">⏏</span>${esc(t('BACK TO REELS'))}`); bb.id = 'footReels'; bb.onclick = () => { A.knapp(); stopFeed(); closeOv(); show('reels'); }; foot.append(bb);
   // glada ögonblick: först notisfrågan (en gång, efter första rullen), annars kanske betygsfrågan
-  if (forstaGangen && (Q.get('notisruta') === '1' || await NT.kanFraga())) notisRuta(foot);
+  // notisfrågan först när väntan på nästa sändning börjar (ingen spelbar rulle kvar), så att «every Tuesday» stämmer
+  if (forstaGangen && (Q.get('notisruta') === '1' || (!nx && await NT.kanFraga()))) notisRuta(foot);
   else if (forstaGangen) betygOgonblick('rulle', { ny: S.sessioner < 2 });
 }
 // E3: rullens gömda bandetikett syns i bilden tills nästa scen eller LOG; ett tryck och den är tagen
@@ -645,6 +653,8 @@ function visaEtikett(r, e) {
   $('.feedwrap', ov).append(b);
   return b;
 }
+// «TUE 22 DEC» för sändningsdagen (lokal tid)
+const sandDag = (ms) => { const d = new Date(ms); return `${['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][d.getDay()]} ${d.getDate()} ${MAN[d.getMonth()]}`; };
 const MAN = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const dateStamp = (d) => { const [y, m, dd] = String(d).split('-'); return y ? `${MAN[+m - 1]} ${dd} ${y}` : ''; };
 

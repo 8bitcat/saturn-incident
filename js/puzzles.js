@@ -47,17 +47,19 @@ function meter(root, label) { const m = el('div', 'pz-meter', `<div></div><span>
 // Överst bildspåret: rutor där klappan slår ihop i en vit ruta. Under ljudspåret: vågformen med smällen. Spelaren drar
 // ljudspåret (eller reglaget) tills smällen ligger under den vita rutan. Varje varv blinkar bilden och pipet hörs – när
 // de kommer samtidigt är spåren i synk. Håll det i synk en stund så låser bandet.
-function timecode(root, def, { sub, nm, done, api }) {
+function timecode(root, def, { sub, nm, done, api, hjalp }) {
   nm.textContent = t('A/V SYNC');
   sub.innerHTML = def.tutorial
-    ? t('The reel has drifted: the sound comes late. <b>Drag the sound track</b> until the bang lines up with the white flash frame. Then hold it.')
-    : t('Line up the bang with the flash frame and hold it.');
+    ? t('The reel has drifted: the sound comes late. <b>Drag the sound track</b> until the bang lines up with the white flash frame. Then leave it there until SYNC LOCK fills.')
+    : t('Line up the bang with the flash frame and leave it there until SYNC LOCK fills.');
   const { cv, ctx, wrap } = canvasBox(root, 0.62);
   const m = meter(root, t('SYNC LOCK'));
   const rad = el('label', 'pz-slider', `<span>◀ ${t('SOUND')} ▶</span>`); const inp = el('input'); inp.type = 'range'; inp.min = 0; inp.max = 1000;
   const mal = def.drift, start = mal > 0.5 ? mal - 0.34 : mal + 0.34;
   inp.value = Math.round(start * 1000); rad.append(inp); root.append(rad);
   if (def.tutorial) { const hand = el('div', 'pz-hint', `<span>☝</span> ${t('drag')}`); wrap.append(hand); inp.addEventListener('input', () => hand.remove(), { once: true }); }
+  // hjälpen (rapporten 17 dec, u2): rulle 1–4 hade ingen, och 25 % av de nya spelarna slutade här
+  hjalp([t('The tall spike in the sound track is the bang. Slide it right until it sits under the white CLAP frame.'), t('Watch OFFSET under the picture: get it to 00 FRAMES, then let go and wait for SYNC LOCK.')], { sek: 50, ledSek: [18, 34] });
   let val = start, lock = 0, run = true, last = tid(), fas = 0, dra = null;
   inp.oninput = () => { val = inp.value / 1000; };
   // dra direkt på ljudspåret i bilden
@@ -104,7 +106,7 @@ function timecode(root, def, { sub, nm, done, api }) {
 
 // ---------- OCCULT: stjärnan bakom ringarna blinkar i morse ----------
 const MORSE = { S: '...', I: '..', X: '-..-', H: '....', E: '.', T: '-', O: '---', A: '.-', N: '-.', M: '--' };
-function occult(root, def, { sub, nm, done, api, fail }) {
+function occult(root, def, { sub, nm, done, api, fail, hjalp }) {
   nm.textContent = t('STAR BEHIND THE RINGS');
   sub.innerHTML = t('A star blinks behind the rings: short and long flashes, a pause between letters. Read the {0} letters and tap them in.', def.word.length);
   const { cv, ctx } = canvasBox(root, 0.56);
@@ -129,13 +131,17 @@ function occult(root, def, { sub, nm, done, api, fail }) {
     };
     knappar.append(b);
   }
+  hjalp([t('Count the flashes in one group. Three short flashes, then a pause = S.'), t('Two short flashes = I. Long, short, short, long = X.'), t('The word is a number. It is how many people the show sent.')], { sek: 60, fel: 3, ledSek: [30], fore: knappar, visa: (i) => { if (i >= 1) ledLys = true; } });
   const bort = el('button', 'pz-key pz-back', '⌫'); bort.onclick = () => { A.knapp(); skrivet = skrivet.slice(0, -1); rita(); }; knappar.append(bort);
-  let run = true, t0 = tid(), var0 = false;
+  let run = true, t0 = tid(), var0 = false, ledLys = false;
   const ljuskurva = [];
+  // vilken bokstav som blinkar just nu (för att tända dess tangent efter andra ledtråden)
+  const bokstavVid = (nu) => { let x0 = 0.6; for (const ch of def.word) { let x1 = x0; for (const s of MORSE[ch]) x1 += (s === '.' ? 0.25 : 0.75) + 0.25; if (nu >= x0 - 0.3 && nu < x1 + 0.4) return ch; x0 = x1 + 0.9; } return ''; };
   const loop = () => {
     if (!run) return;
     const w = cv.width, h = cv.height, nu = (tid() - t0) % varv, pa = pulser.some(([a, b]) => nu >= a && nu < b);
     if (pa !== var0) { if (pa) A.setTone(true, 880, 0.035); else A.setTone(false); var0 = pa; }
+    if (ledLys) { const ch = bokstavVid(nu); knappar.querySelectorAll('.pz-key').forEach((b) => b.classList.toggle('lys', b.textContent === ch)); }
     ctx.fillStyle = '#05040a'; ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 70; i++) { ctx.fillStyle = `rgba(255,255,255,${0.2 + ((i * 37) % 10) / 14})`; ctx.fillRect((i * 97) % w, (i * 53) % (h * 0.7), 1.5, 1.5); }
     // ringarna snett framifrån, planeten åt vänster
@@ -163,7 +169,7 @@ function occult(root, def, { sub, nm, done, api, fail }) {
 }
 
 // ---------- CLEAN: gnugga bort bruset ----------
-function clean(root, def, { sub, nm, done, api, fail, namn }) {
+function clean(root, def, { sub, nm, done, api, fail, namn, hjalp }) {
   nm.textContent = t('DIARY ROOM · LAST FRAME');
   sub.innerHTML = t('The last frame is buried in noise. <b>Rub the picture</b> to clean it until you can see who is in the chair.');
   const { cv, ctx } = canvasBox(root, 0.75, 'pz-rub');
@@ -191,6 +197,7 @@ function clean(root, def, { sub, nm, done, api, fail, namn }) {
   cv.addEventListener('pointermove', (e) => { if (ner) gnugga(e); });
   cv.addEventListener('pointerup', () => { ner = false; });
   const vem = el('div', 'pz-who'); vem.hidden = true; root.append(vem);
+  hjalp([t('Keep your finger down and rub back and forth over the whole picture, like cleaning a window.'), t('Look at the hair: braids. Who wore braids on reel 1?')], { sek: 60, fel: 2, ledSek: [25] });
   const fraga = () => {
     klar = true; rensat.fill(1); vem.hidden = false;
     vem.innerHTML = `<p>${t('Who is in the chair?')}</p>`;
@@ -223,7 +230,7 @@ function clean(root, def, { sub, nm, done, api, fail, namn }) {
 }
 
 // ---------- TALLY: räkna strecken på röstkortet ----------
-function tally(root, def, { sub, nm, done, api, fail }) {
+function tally(root, def, { sub, nm, done, api, fail, hjalp }) {
   nm.textContent = t('VOTE RESULT CARD · EPISODE 4');
   sub.innerHTML = t('Brightwave says {0} people called. Count the tally marks on the card. Tap a group to tick it off.', def.callers);
   const kort = el('div', 'pz-card'); root.append(kort);
@@ -245,6 +252,8 @@ function tally(root, def, { sub, nm, done, api, fail }) {
   rad.querySelector('#tp').onclick = () => { A.knapp(); n = Math.min(99, n + 1); visa(); };
   const ok = el('button', 'vcr big', t('CONFIRM COUNT')); root.append(ok);
   const msg = el('div', 'pz-msg'); root.append(msg);
+  hjalp([t('Each bundle of four lines with one across is 5. Tap a bundle to tick it off, then count: 5, 10, 15…'), t('There are seven full bundles and two loose lines. The last two bundles are in a different hand.')], { sek: 75, fel: 3, ledSek: [40] });
+  box.firstChild?.classList.add('visa');
   ok.onclick = () => {
     if (n === def.marks) { msg.textContent = t('{0} marks. {1} callers. Who cast the other {2}?', def.marks, def.callers, def.marks - def.callers); done(); return; }
     fail(); msg.textContent = n === def.callers ? t("That's what Brightwave says. Count what's on the card.") : t("That doesn't match the card. Count again.");
@@ -258,18 +267,20 @@ function tally(root, def, { sub, nm, done, api, fail }) {
 // ---------- hjälpen i de nya pusslen: ingen ska fastna ----------
 // En ledtråd per fel (eller efter ledSek sekunder), och efter `fel` fel eller `sek` sekunder en knapp som klipper in
 // rullen ändå. Att hoppa räknas inte som perfekt (bandetiketter och bedrifter), men berättelsen går vidare.
-function hjalpare(root, ledtradar, done, { sek = 60, fel = 3, ledSek = [], visa: vid = () => {} } = {}) {
-  const box = el('div', 'pz-help'); root.append(box);
+function hjalpare(root, ledtradar, done, { sek = 60, fel = 3, ledSek = [], visa: vid = () => {}, fore = null } = {}) {
+  const box = el('div', 'pz-help'); if (fore) root.insertBefore(box, fore); else root.append(box);
+  // syns ledtråden eller SKIP under skärmkanten rullas den fram (rapporten 17 dec)
+  const fram = () => setTimeout(() => { try { box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch { /* ok */ } }, 60);
   let n = 0, visad = -1, skipVisad = false;
   const visa = (i) => {
     i = Math.min(i, ledtradar.length - 1); if (i <= visad) return; visad = i;
     let p = box.querySelector('.pz-hinttext'); if (!p) { p = el('p', 'pz-hinttext'); box.prepend(p); }
-    p.innerHTML = `<b>${t('HINT')}</b> ${ledtradar[i]}`; vid(i); A.pip(1500, 0.05, 0.04, 'triangle');
+    p.innerHTML = `<b>${t('HINT')}</b> ${ledtradar[i]}`; vid(i); A.pip(1500, 0.05, 0.04, 'triangle'); fram();
   };
   const skip = () => {
     if (skipVisad) return; skipVisad = true;
     const b = el('button', 'vcr pz-skip', `⏭ ${t('SKIP · USE A ROUGH CUT')}`); b.onclick = () => { A.knapp(); done({ hoppat: true }); };
-    box.append(b);
+    box.append(b); fram();
   };
   const tms = [setTimeout(skip, sek * 1000), ...ledSek.map((s2, i) => setTimeout(() => visa(i), s2 * 1000))];
   return { fel() { n++; visa(n - 1); if (n >= fel) skip(); }, stopp() { tms.forEach(clearTimeout); }, visa, skip };

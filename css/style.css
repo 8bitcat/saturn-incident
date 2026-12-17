@@ -210,7 +210,11 @@ button, a.vcr { font: inherit; color: inherit; }
 .pz-slots { display: flex; gap: 10px; justify-content: center; }
 .pz-slots span { width: 54px; height: 60px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--line); border-radius: 6px; font: 30px var(--tv); color: var(--dim); background: #0e0c14; }
 .pz-slots span.on { color: var(--fg); border-color: var(--cyan); }
-.pz-slots span.nu { border-color: var(--pink); animation: blink 1s steps(1) infinite; }
+.pz-slots span.nu { border-color: var(--pink); animation: nublink 1s steps(1) infinite; }
+@keyframes nublink { 50% { border-color: var(--line); } }
+.pz-key.lys { box-shadow: inset 0 1px 0 rgba(255,255,255,0.15), 0 3px 0 #000, 0 0 12px var(--pink); color: #fff; background: linear-gradient(#5a3070, #3a1a4a); }
+.pc-group.visa { animation: visagrupp 1.2s ease-in-out 2; }
+@keyframes visagrupp { 50% { transform: scale(1.12); filter: drop-shadow(0 0 6px var(--cyan)); } }
 .pz-slots.bad span { border-color: var(--red); color: var(--red); }
 .pz-letters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pz-key { min-height: 52px; border: 1px solid #000; border-radius: 7px; background: linear-gradient(#45404f, #24202c); color: var(--fg); font: 22px var(--tv); box-shadow: inset 0 1px 0 rgba(255,255,255,0.15), 0 3px 0 #000; }
