@@ -2,7 +2,7 @@
 // (CREW), uppspelningen, LOG-mekaniken, minispelen, köpet, notiserna, betygsfrågan, «Fler spel» och statistiken.
 // Berättelsen ligger i story.js (STORY.md). Utseendet är VHS-band och realityserie 2011 – inte Jupiters radio.
 // All text går genom t() (js/i18n.js). Spelets texter är engelska.
-import { VERSION, SHARE_URL, SAVE_KEY, APP_ID, slappDatum, slappt, nu } from './config.js';
+import { VERSION, SAVE_KEY, APP_ID, slappDatum, slappt, nu } from './config.js';
 import { t } from './i18n.js';
 import { REELS, COMING, INTRO_POSTS, DOCS, CREW, SIX, LABELS, BOARD, ALWAYS_POST } from './story.js';
 import { Feed, portratt, tallyPortratt } from './feed.js';
@@ -684,6 +684,7 @@ async function play(r, { spola = false } = {}) {
   low.innerHTML = `<div class="lt note">[ ${esc(t('END OF REEL'))} ]</div>`;
   $('.skipchip', ov)?.remove(); A.setHum(0.2);
   // a4: ett andetag efter rullen – bandet spolar tillbaka i 1,5 s innan knapparna kommer
+  const rutan = rutaAv(cv, r);   // s5: rutan tas innan bandet spolas, knappen nedan delar den
   feed.fx('rewind'); A.rewind(); await sleep0(S.fast ? 400 : 1500);
   if (my !== runId) return;
   const foot = el('div', 'ov-foot'); ov.append(foot);
@@ -701,7 +702,8 @@ async function play(r, { spola = false } = {}) {
   foot.append(bt);
   if (nx) { /* nästa rulle ovan */ }
   else if (S.played[4] && nastaAvsnitt()) { const c = nastaAvsnitt(); foot.append(el('div', 'nextep', `<small>${esc(t('NEXT EPISODE'))}</small><b>REEL ${pad(c.id)} · ${esc(t(c.title))}</b><span>${esc(nedrakning(slappDatum(c.id) - nu()))}</span>`)); }
-  const bb = el('button', 'vcr', `<span class="ic">⏏</span>${esc(t('BACK TO REELS'))}`); bb.id = 'footReels'; bb.onclick = () => { A.knapp(); stopFeed(); closeOv(); show('reels'); }; foot.append(bb);
+  const bd = el('button', 'vcr sm', `<span class="ic">⤴</span>${esc(t('SHARE A FRAME'))}`); bd.id = 'footShare'; bd.onclick = async () => { A.knapp(); share(await rutan); };
+  const bb = el('button', 'vcr', `<span class="ic">⏏</span>${esc(t('BACK TO REELS'))}`); bb.id = 'footReels'; bb.onclick = () => { A.knapp(); stopFeed(); closeOv(); show('reels'); }; foot.append(bb, bd);
   // glada ögonblick: först notisfrågan (en gång, efter första rullen), annars kanske betygsfrågan
   // notisfrågan först när väntan på nästa sändning börjar (ingen spelbar rulle kvar), så att «every Tuesday» stämmer
   // p3: i slutet av rulle 3 (sista gratisrullen) en «NEXT TIME ON»-skylt med VHS-asken och säsongspasset, en gång
@@ -823,12 +825,29 @@ function notisRuta(foot, rulle = 0) {
   $('#nnej', m).onclick = () => { A.knapp(); m.remove(); NT.fragad(NT.fragorHittills() + 1); };
 }
 
-async function share() {
-  const data = { title: '2011 Saturn Incident', text: t('I restored the Meridian tapes. Log every face. #2011SaturnIncident'), url: SHARE_URL };
-  try { if (navigator.share) { await navigator.share(data); return; } } catch { return; }
-  try { await navigator.clipboard.writeText(`${data.text} ${data.url}`); } catch { /* ok */ }
+// s5: dela en frusen ruta ur rullen, utan avslöjanden: bara bilden, «WHO IS THAT?» och en länk till spelet
+async function share(bild = null) {
+  const data = { title: '2011 Saturn Incident', text: t('Who is that? I found this on the Meridian tapes. #2011SaturnIncident'), url: K.APPSTORE };
+  try {
+    if (bild && navigator.canShare) { const f = new File([bild], 'meridian-tape.png', { type: 'image/png' }); if (navigator.canShare({ files: [f] })) { await navigator.share({ ...data, files: [f] }); stat('delat_bild'); return; } }
+    if (navigator.share) { await navigator.share(data); stat('delat'); return; }
+  } catch { return; }
+  try { await navigator.clipboard.writeText(`${data.text} ${data.url}`); stat('delat_kopia'); } catch { /* ok */ }
 }
-void share;
+// rutan: bilden från bandet med en VHS-rad överst och spelets namn nederst
+function rutaAv(cv, r) {
+  return new Promise((res) => {
+    try {
+      const w = 960, h = Math.round(w * cv.height / cv.width), lag = 64, c = document.createElement('canvas'); c.width = w; c.height = h + lag * 2;
+      const x = c.getContext('2d'); x.fillStyle = '#08070c'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingEnabled = false; x.drawImage(cv, 0, lag, w, h);
+      x.fillStyle = '#ff4fb0'; x.font = 'bold 30px "Arial Black", Impact, sans-serif'; x.textAlign = 'left'; x.fillText(t('WHO IS THAT?'), 24, 44);
+      x.fillStyle = '#3ff0ff'; x.font = 'bold 20px "Courier New", monospace'; x.textAlign = 'right'; x.fillText(`MERIDIAN DAILIES · REEL ${pad(r.id)}`, w - 24, 42);
+      x.fillStyle = '#f4f1e8'; x.font = 'bold 30px "Arial Black", Impact, sans-serif'; x.textAlign = 'left'; x.fillText('2011 SATURN INCIDENT', 24, h + lag + 44);
+      x.fillStyle = '#8a8496'; x.font = '18px "Courier New", monospace'; x.textAlign = 'right'; x.fillText(t('App Store · iPhone'), w - 24, h + lag + 40);
+      c.toBlob((b) => res(b), 'image/png');
+    } catch { res(null); }
+  });
+}
 
 // djuplänk (js/lankar.js): stäng det som är öppet (uppspelning, minispel, dokument) och gå till fliken/rullen
 function oppnaLank({ flik, rulle }) {
