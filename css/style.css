@@ -118,7 +118,7 @@ button, a.vcr { font: inherit; color: inherit; }
 #overlay[hidden] { display: none; }
 .ov-top { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: linear-gradient(#17131f, #100d16); font-size: 11px; letter-spacing: 0.1em; flex: none; }
 .ov-top .ov-t { flex: 1; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.x { min-height: 40px; min-width: 44px; padding: 0 10px; border: 1px solid #000; border-radius: 6px; background: linear-gradient(#3a3544, #24202c); color: var(--fg); font-size: 11px; font-weight: bold; letter-spacing: 0.08em; }
+.x { min-height: 44px; min-width: 44px; padding: 0 10px; border: 1px solid #000; border-radius: 6px; background: linear-gradient(#3a3544, #24202c); color: var(--fg); font-size: 11px; font-weight: bold; letter-spacing: 0.08em; }
 
 /* bilden */
 .feedwrap { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; flex: none; cursor: pointer; overflow: hidden; }
@@ -410,3 +410,16 @@ button, a.vcr { font: inherit; color: inherit; }
 .g-lapp b { display: block; font: 17px/1.2 var(--hand); color: #1b2a8a; margin-bottom: 3px; }
 .g-rad { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
 .g-rad .vcr.sm { min-height: 40px; }
+
+/* u3: TAP TO SKIP i bildens hörn, Elis lapp hopfälld på telefonen */
+.skipchip { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); padding: 3px 8px; border-radius: 3px; background: rgba(0,0,0,0.55); color: var(--pink); font: bold 9px var(--osd); letter-spacing: 0.14em; pointer-events: none; animation: skipchip 6s ease-out forwards; }
+@keyframes skipchip { 0%, 70% { opacity: 1; } 100% { opacity: 0.45; } }
+.feedwrap:has(.logbox:not([hidden])) .skipchip { display: none; }
+.editlog { cursor: pointer; }
+.el-n { display: none; }
+.editlog.ihop { width: 46px; padding: 12px 4px 6px; align-items: center; gap: 8px; }
+.editlog.ihop .el-body { display: none; }
+.editlog.ihop .el-h { writing-mode: vertical-rl; transform: rotate(180deg); margin: 0; }
+.editlog.ihop .el-n { display: block; font: bold 12px var(--osd); color: #8a3a5a; }
+.editlog.ny { animation: elny 0.5s 2; }
+@keyframes elny { 50% { transform: rotate(1deg) translateY(-5px); box-shadow: 0 0 16px rgba(255,80,170,0.75); } }

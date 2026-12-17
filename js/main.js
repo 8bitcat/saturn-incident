@@ -579,9 +579,9 @@ async function play(r) {
   const my = ++runId; A.setMusic(0); A.inmatning(); curPz = null;
   ov.hidden = false; ov.className = 'play-ov';
   ov.innerHTML = `<div class="ov-top"><button class="x back">◀ ${esc(t('REELS'))}</button><span class="ov-t">REEL ${pad(r.id)} · ${esc(t(r.title))}</span></div>
-    <div class="feedwrap"><canvas></canvas><video class="film" playsinline webkit-playsinline preload="auto" hidden></video><div class="lower"></div><div class="logbox" hidden></div></div>
-    <div class="under"><div class="trans"><div class="trans-h"><span>${esc(r.ep)}</span><span class="skiphint">${esc(t('TAP VIDEO TO SKIP'))} ›</span></div><div class="chat"></div></div>
-    <aside class="editlog"><div class="el-h">${esc(skrubba("ELI'S TAPE LOG"))}</div><div class="el-body"></div></aside></div>`;
+    <div class="feedwrap"><canvas></canvas><video class="film" playsinline webkit-playsinline preload="auto" hidden></video><div class="lower"></div><div class="skipchip">${esc(t('TAP TO SKIP'))} ›</div><div class="logbox" hidden></div></div>
+    <div class="under"><div class="trans"><div class="trans-h"><span>${esc(r.ep)}</span></div><div class="chat"></div></div>
+    <aside class="editlog${innerWidth < 600 ? ' ihop' : ''}"><div class="el-h">${esc(skrubba("ELI'S TAPE LOG"))}</div><div class="el-n"></div><div class="el-body"></div></aside></div>`;
   const cv = $('canvas', ov), low = $('.lower', ov), chat = $('.chat', ov), film = $('video.film', ov), edit = $('.el-body', ov);
   const tid = await hamtaTider(); let filmNu = '';
   if (my !== runId) return;
@@ -591,7 +591,14 @@ async function play(r) {
   const onR = () => feed && feed.resize(); window.addEventListener('resize', onR);
   $('.feedwrap', ov).onclick = () => { A.initAudio(); skipNow && skipNow(); };
   const avsluta = () => { runId++; filmAv(); feed.stop(); window.removeEventListener('resize', onR); };
-  $('.x', ov).onclick = () => { avsluta(); closeOv(); };
+  // u3: fråga innan en rulle som inte är sedd lämnas (allt på rullen börjar om)
+  $('.x', ov).onclick = () => {
+    if (!S.played[r.id] && my === runId) { const spelar = !film.paused; film.pause(); if (!confirm(t('Leave reel {0}? It starts over next time.', pad(r.id)))) { if (spelar) film.play().catch(() => {}); return; } }
+    avsluta(); closeOv();
+  };
+  // u3: Elis lapp är hopfälld på telefonen och visar hur många rader som kommit; ett tryck fäller ut den
+  const logg = $('.editlog', ov); let antalEdit = 0;
+  logg.onclick = () => { A.knapp(); logg.classList.toggle('ihop'); logg.classList.remove('ny'); edit.scrollTop = edit.scrollHeight; };
   A.setHum(0.5); A.setStatic(0.05);
   const line = (cls, html, col) => { const d = el('div', 'l ' + cls, html); if (col) d.style.color = col; chat.append(d); while (chat.children.length > 120) chat.firstChild.remove(); chat.scrollTop = chat.scrollHeight; };
   const sp = S.fast ? 0.55 : 1;
@@ -631,6 +638,7 @@ async function play(r) {
       const d = el('div', 'el-l'); edit.append(d); const txt = tt(e.text, feed.glomda);
       for (let i = 0; i <= txt.length; i += 2) { d.textContent = txt.slice(0, i + 2); await sleep0(18); if (my !== runId) return; }
       edit.scrollTop = edit.scrollHeight; A.pip(1800, 0.02, 0.02, 'triangle');
+      $('.el-n', logg).textContent = '✎ ' + ++antalEdit; if (logg.classList.contains('ihop')) { logg.classList.remove('ny'); void logg.offsetWidth; logg.classList.add('ny'); }
       await sleep(700 * sp);
     } else if (e.k === 'log') { bortEtk(); await logga(e, r, my); }
     if (my !== runId) return;
@@ -645,7 +653,10 @@ async function play(r) {
   if (r.id === 1 && forstaGangen) stat('forsta_vinst');
   if (forstaGangen) stat(`rulle${r.id}_klar`);
   low.innerHTML = `<div class="lt note">[ ${esc(t('END OF REEL'))} ]</div>`;
-  $('.skiphint', ov).hidden = true; A.setHum(0.2);
+  $('.skipchip', ov)?.remove(); A.setHum(0.2);
+  // a4: ett andetag efter rullen – bandet spolar tillbaka i 1,5 s innan knapparna kommer
+  feed.fx('rewind'); A.rewind(); await sleep0(S.fast ? 400 : 1500);
+  if (my !== runId) return;
   const foot = el('div', 'ov-foot'); ov.append(foot);
   const stopFeed = () => { feed.stop(); window.removeEventListener('resize', onR); };
   const nNew = nyaPosts(), nx = nextReel();
