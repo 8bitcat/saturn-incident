@@ -132,7 +132,7 @@ function nyttMarken() {
   const ny = {
     reels: REELS.some((r) => r.id >= 5 && slappt(r.id) && !S.played[r.id] && !S.oppnat[r.id]),
     files: ACHIEVEMENTS.some((a) => S.bedrifter[a.id] && !S.sett.bedr[a.id]) || LABELS.some((l) => S.etiketter[l.id] && !S.sett.etik[l.id]),
-    crew: (!!S.played[8] && !S.sett.tally) || [...mottaFrivilliga()].some((u) => !S.sett.vol[u]),
+    crew: (!!S.played[8] && !S.sett.tally) || (!!S.played[1] && [...mottaFrivilliga()].some((u) => !S.sett.vol[u])),   // u6: inte NEW innan rulle 1
   };
   for (const [k, v] of Object.entries(ny)) tabs.querySelector(`[data-tab=${k}]`)?.classList.toggle('ny', v && tab !== k);
 }
@@ -159,7 +159,7 @@ tabs.addEventListener('click', (e) => {
 function show(name) {
   tab = name; tabs.hidden = false; A.setMusic(1); A.setStatic(0); A.setHum(0.3);
   tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
-  view.scrollTop = 0; view.className = 'tab-' + name;
+  view.scrollTop = 0; view.className = 'tab-' + name; view.onclick = null;
   ({ reels: renderReels, thread: renderThread, files: renderFiles, crew: renderCrew, settings: renderSettings })[name]();
   updateBadge();
 }
@@ -270,21 +270,31 @@ function renderReels() {
   const box = $('#reels');
   for (const r of REELS) {
     if (reelState(r) === 'coming') continue;
-    const st = reelState(r), paid = K.last(r.id) && st !== 'done' && st !== 'locked', miss = st === 'done' ? saknasPa(r) : [];
-    const label = paid ? '🔒 ' + t('SEASON PASS') : { done: '▶ ' + t('REPLAY'), ready: '▶ ' + t('PLAY'), next: '◉ ' + t('RESTORE'), locked: t('NOT YET') }[st];
+    const st = reelState(r), paid = K.last(r.id) && st !== 'done', miss = st === 'done' ? saknasPa(r) : [];
+    // u4: en låst rulle säger efter vilken rulle den öppnas, och rulle 4 visar att den ingår i säsongspasset redan innan
+    const prev = REELS[REELS.indexOf(r) - 1], efter = st === 'locked' && prev ? t('AFTER REEL {0}', pad(prev.id)) : '';
+    const label = paid ? '🔒 ' + t('SEASON PASS') : { done: '▶ ' + t('REPLAY'), ready: '▶ ' + t('PLAY'), next: '◉ ' + t('RESTORE'), locked: efter || t('NOT YET') }[st];
     // bandetiketten: antalet i besättningen, inte rullens nummer (se tråden: «MERIDIAN – 6», på rulle 1 med en 7:a under)
     // från rulle 5: «MERIDIAN – 5», samma penna, en annan hand (tapehead_99 i tråden efter rulle 4)
     const etikett = r.id === 1 && S.played[2] ? 'MERIDIAN – <s>7</s>6' : r.id >= 5 ? 'MERIDIAN – 5' : 'MERIDIAN – 6';
     const b = el('button', `tape ${st}${paid ? ' paid' : ''}`, `<div class="spine"><span>REEL</span><b>${pad(r.id)}</b></div>
       <div class="lbl"><div class="hand${r.id >= 5 ? ' alt' : ''}">${etikett}</div><div class="ttl">${r.id >= 5 && st !== 'done' && !S.oppnat[r.id] ? `<span class="nytag">${esc(t('NEW'))}</span> ` : ''}${esc(t(r.title))}</div><small>${esc(r.ep)} · ${esc(r.date)}</small>
       ${miss.length ? `<div class="miss">${esc(t('{0} FACE NOT ON TAPE · REPLAY', miss.length))}</div>` : ''}</div>
-      <div class="st">${esc(label)}</div>`);
+      <div class="st">${esc(label)}${paid && efter ? `<small>${esc(efter)}</small>` : ''}</div>`);
     b.onclick = () => { A.initAudio(); A.knapp(); openReel(r, b); };
     box.append(b);
   }
   // nästa avsnitt: släpps en i veckan, med nedräkning
   const kom = kommande();
+  // u4: bara nästa avsnitt syns, resten fälls ihop till en rad som öppnas med ett tryck
+  let ihop = null;
+  if (kom.length > 2 && !S.visaAlla) {
+    const sista = kom[kom.length - 1];
+    ihop = el('button', 'tape coming ihop', `<div class="spine"><span>REEL</span><b>${pad(kom[1].id)}+</b></div><div class="lbl"><div class="ttl">${esc(t('REELS {0}–{1}', pad(kom[1].id), pad(sista.id)))}</div><small>${esc(t('One a week until {0}', sandDag(slappDatum(sista.id))))}</small></div><div class="st">▾ ${esc(t('SHOW'))}</div>`);
+    ihop.onclick = () => { A.knapp(); S.visaAlla = true; save(); renderReels(); };
+  }
   for (const c of kom) {
+    if (ihop && c !== kom[0]) { if (ihop.isConnected) continue; box.append(ihop); continue; }
     const ms = slappDatum(c.id) - nu(), forst = c === kom[0];
     const b = el('button', 'tape coming' + (forst ? ' first' : ''), `<div class="spine"><span>REEL</span><b>${pad(c.id)}</b></div>
       <div class="lbl"><div class="hand alt">MERIDIAN – ${S.played[4] ? '5' : '▒'}</div><div class="ttl">${forst ? `<span class="nexttag">${esc(t('NEXT EPISODE'))}</span> ` : ''}${esc(t(c.title))}</div><small>${esc(sub(t(c.teaser)))}</small></div>
@@ -346,20 +356,29 @@ async function renderThread() {
   const forst = posts.findIndex((p) => !S.seen[p.k]);
   const gamla = forst < 0 ? posts.length : Math.max(0, forst - 0);
   posts.slice(0, gamla).forEach(addPost);
+  // u6: ett tryck på tråden (eller på den nedtonade knappen) visar alla nya inlägg direkt
+  let hoppa = false, vakna = null;
+  const vanta = (ms) => new Promise((r) => { const tm = setTimeout(r, ms); vakna = () => { clearTimeout(tm); r(); }; });
+  const visaAlla = () => { if (hoppa) return; hoppa = true; vakna?.(); };
+  const nx = nextReel();
+  let b = null;
+  if (nx) { b = el('button', 'vcr big', `<span class="ic">▶</span>${esc(t('RESTORE REEL {0}', pad(nx.id)))}<small>${esc(t(nx.title))}</small>`); b.id = 'threadgo'; }
+  if (gamla < posts.length) { view.onclick = (e) => { if (tab === 'thread' && my === threadAnim && !e.target.closest('#threadgo:not(.vantar)')) visaAlla(); }; if (b) b.classList.add('vantar'); }
+  if (b) box.append(b);
   for (let i = gamla; i < posts.length; i++) {
     if (my !== threadAnim || tab !== 'thread') return;
-    if (S.seen[posts[i].k]) { addPost(posts[i], i); continue; }
-    const ty = el('div', 'typing', `${esc(t('{0} is typing', sub(posts[i].u)))}<span class="blink">…</span>`); box.append(ty);
+    if (S.seen[posts[i].k] || hoppa) { addPost(posts[i], i); S.seen[posts[i].k] = true; if (b) box.append(b); continue; }
+    const ty = el('div', 'typing', `${esc(t('{0} is typing', sub(posts[i].u)))}<span class="blink">…</span> <small>${esc(t('tap to show all'))}</small>`); box.append(ty); if (b) box.append(b);
     view.scrollTop = view.scrollHeight;
-    await sleep0(Math.min(2000, 500 + posts[i].b.length * 12) * (S.fast ? 0.35 : 1));
+    await vanta(Math.min(2000, 500 + posts[i].b.length * 12) * (S.fast ? 0.35 : 1));
     if (my !== threadAnim) return;
-    ty.remove(); addPost(posts[i], i); A.pip(posts[i].spok ? 300 : 1500, 0.03, 0.04, 'square');
+    ty.remove(); addPost(posts[i], i); if (b) box.append(b); if (!hoppa) A.pip(posts[i].spok ? 300 : 1500, 0.03, 0.04, 'square');
     S.seen[posts[i].k] = true; save(); updateBadge(); view.scrollTop = view.scrollHeight;
   }
   if (my !== threadAnim) return;
+  view.onclick = null; save(); updateBadge();
   kollaBedrifter();
-  const nx = nextReel();
-  if (nx) { const b = el('button', 'vcr big', `<span class="ic">▶</span>${esc(t('RESTORE REEL {0}', pad(nx.id)))}<small>${esc(t(nx.title))}</small>`); b.id = 'threadgo'; b.onclick = () => { GD.stang(); A.knapp(true); show('reels'); openReel(nx); }; box.append(b);
+  if (nx) { b.classList.remove('vantar'); b.onclick = () => { GD.stang(); A.knapp(true); show('reels'); openReel(nx); };
     if (S.guide === 2 && nx.id === 1) { S.guide = 3; GD.peka(b, { nr: 3, rubrik: t('Restore reel 01'), text: t('The board needs the reels restored one by one. Tap RESTORE REEL 01.'), onSkip: guideKlar }); } }
   else if (S.played[4] && nastaAvsnitt()) box.append(el('div', 'post sys', `<div class="b">${esc(t('Next reel uploads in {0}.', nedrakning(slappDatum(nastaAvsnitt().id) - nu())))}</div>`));
   view.scrollTop = view.scrollHeight;
