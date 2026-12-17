@@ -15,6 +15,7 @@ import { betygOgonblick, betygsattLank } from './betyg.js';
 import { startaAppuppdatering, appinfo, vidAppinfo } from './appuppdatering.js';
 import * as GC from './gc.js';
 import { startaLankar } from './lankar.js';
+import * as GD from './guide.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -151,7 +152,10 @@ function userCol(u) {
 
 // ---------- flikar ----------
 let tab = 'reels';
-tabs.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; A.initAudio(); A.knapp(); show(b.dataset.tab); });
+tabs.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return; A.initAudio(); A.knapp(); show(b.dataset.tab);
+  if (turSteg >= 0 && TUR[turSteg]?.[0] === b.dataset.tab) { GD.stang(); setTimeout(() => tur(turSteg + 1), 450); }
+});
 function show(name) {
   tab = name; tabs.hidden = false; A.setMusic(1); A.setStatic(0); A.setHum(0.3);
   tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
@@ -175,9 +179,11 @@ function boot() {
     <div class="sysver" id="sysver"></div>
   </div>`;
   visaVersion();
+  // guiden steg 1 (ny spelare): PLAY
+  if (!S.handle && S.guide !== 'klar') { S.guide = 1; GD.peka('#go', { nr: 1, rubrik: t('Load the first reel'), text: t('Tap PLAY. The board will ask for a handle.'), onSkip: guideKlar }); }
   feed?.stop(); feed = new Feed($('#bootcv')); feed.look = S.look; feed.tc = 'LOOP 2,077'; feed.datum = 'JAN 09 2011'; feed.staticBase = 0.08; feed.setScene({ s: 'saturnus' }); feed.resize(); feed.start();
   $('#go').onclick = () => {
-    A.initAudio(); A.knapp(true); A.inmatning(); feed.fx('tracking', 1);
+    GD.stang(); A.initAudio(); A.knapp(true); A.inmatning(); feed.fx('tracking', 1);
     setTimeout(() => {
       feed.stop();
       if (!S.handle) return askHandle();
@@ -186,7 +192,7 @@ function boot() {
       if (r) openReel(r);
     }, 650);
   };
-  $('#lib').onclick = () => { A.knapp(); feed.stop(); if (!S.handle) askHandle(); else show('reels'); };
+  $('#lib').onclick = () => { GD.stang(); A.knapp(); feed.stop(); if (!S.handle) askHandle(); else show('reels'); };
   $('#more').onclick = () => { A.knapp(); fler(); };
   comeback();
 }
@@ -228,8 +234,9 @@ function askHandle() {
   const ok = () => {
     const v = $('#h').value.trim().replace(/[^A-Za-z0-9_]/g, '').slice(0, 16);
     if (v.length < 2) { $('#h').parentNode.classList.add('shake'); setTimeout(() => $('#h').parentNode.classList.remove('shake'), 300); return; }
-    S.handle = v; S.sessioner = Math.max(1, S.sessioner); save(); A.knapp(true); stat('intro_klar'); show('thread');
+    GD.stang(); S.handle = v; S.sessioner = Math.max(1, S.sessioner); save(); A.knapp(true); stat('intro_klar'); show('thread');
   };
+  if (S.guide === 1) { S.guide = 2; GD.peka(['.handle .tapelabel', '#ok'], { nr: 2, rubrik: t('Join the board'), text: t('Keep the handle or type your own – it will end up on the tapes. Then tap JOIN THE RESTORATION.'), onSkip: guideKlar }); }
   $('#ok').onclick = ok; $('#h').onkeydown = (e) => { if (e.key === 'Enter') ok(); };
 }
 
@@ -352,7 +359,8 @@ async function renderThread() {
   if (my !== threadAnim) return;
   kollaBedrifter();
   const nx = nextReel();
-  if (nx) { const b = el('button', 'vcr big', `<span class="ic">▶</span>${esc(t('RESTORE REEL {0}', pad(nx.id)))}<small>${esc(t(nx.title))}</small>`); b.id = 'threadgo'; b.onclick = () => { A.knapp(true); show('reels'); openReel(nx); }; box.append(b); }
+  if (nx) { const b = el('button', 'vcr big', `<span class="ic">▶</span>${esc(t('RESTORE REEL {0}', pad(nx.id)))}<small>${esc(t(nx.title))}</small>`); b.id = 'threadgo'; b.onclick = () => { GD.stang(); A.knapp(true); show('reels'); openReel(nx); }; box.append(b);
+    if (S.guide === 2 && nx.id === 1) { S.guide = 3; GD.peka(b, { nr: 3, rubrik: t('Restore reel 01'), text: t('The board needs the reels restored one by one. Tap RESTORE REEL 01.'), onSkip: guideKlar }); } }
   else if (S.played[4] && nastaAvsnitt()) box.append(el('div', 'post sys', `<div class="b">${esc(t('Next reel uploads in {0}.', nedrakning(slappDatum(nastaAvsnitt().id) - nu())))}</div>`));
   view.scrollTop = view.scrollHeight;
 }
@@ -445,10 +453,26 @@ function renderCrew() {
   save();
 }
 
+// ---------- guiden: klar, och rundturen från SETUP (How to play) ----------
+function guideKlar() { if (S.guide === 'klar') return; S.guide = 'klar'; save(); stat('guide_klar'); }
+const TUR = [
+  ['reels', 'REELS', 'Your tapes. Restore them in order – the puzzle first, then the reel. A new reel airs every Tuesday.'],
+  ['thread', 'THREAD', 'The board reacts after every reel. Read it: someone always notices something.'],
+  ['files', 'FILES', 'Paper from the canisters, the tape label hidden in every reel, and your achievements.'],
+  ['crew', 'CREW', 'Faces on tape. Anyone you miss on a reel is forgotten – replay that reel and log them to bring them back.'],
+];
+let turSteg = -1;
+function tur(i) {
+  turSteg = i;
+  if (i >= TUR.length) { turSteg = -1; guideKlar(); return; }
+  const [flik, namnet, text] = TUR[i];
+  GD.peka(`#tabs [data-tab=${flik}]`, { nr: i + 1, av: TUR.length, rubrik: namnet, text: t(text), onSkip: () => { turSteg = -1; guideKlar(); } });
+}
 // ---------- inställningar ----------
 function renderSettings() {
   const app = K.iApp();
   view.innerHTML = `<div class="sec-h"><span>${esc(t('SETUP'))}</span><b>MENU</b></div>
+    <div class="set-row">${esc(t('How to play'))} <button class="vcr sm" id="howto">? ${esc(t('START'))}</button></div>
     <div class="set-row">${esc(t('Sound'))} <button class="vcr sm" id="snd">${esc(S.sound ? t('ON') : t('OFF'))}</button></div>
     <div class="set-row">${esc(t('Music'))} <button class="vcr sm" id="mus">${esc(S.music ? t('ON') : t('OFF'))}</button></div>
     <div class="set-row">${esc(t('Text speed'))} <button class="vcr sm" id="spd">${esc(S.fast ? t('FAST') : t('NORMAL'))}</button></div>
@@ -462,6 +486,7 @@ function renderSettings() {
     <div class="set-row">${esc(t('Privacy'))} <a class="vcr sm" href="privacy.html" target="_blank" rel="noopener">${esc(t('READ'))}</a></div>
     <div class="set-row">${esc(t('Erase all progress'))} <button class="vcr sm danger" id="wipe">${esc(t('ERASE'))}</button></div>
     <div class="credits">2011 SATURN INCIDENT ${VERSION}${app ? ' (app)' : ''}<br>${esc(t('A game by 8bitcat.'))}<br>${esc(t('A work of fiction. Meridian, Kestrel Aerospace, Brightwave, SIX TO SATURN and every person on the tapes are invented.'))}</div>`;
+  $('#howto').onclick = () => { A.knapp(); tur(0); };
   $('#snd').onclick = () => { S.sound = !S.sound; A.setMuted(!S.sound); save(); A.knapp(); renderSettings(); };
   $('#mus').onclick = () => { S.music = !S.music; A.setMusikAv(!S.music); save(); A.knapp(); renderSettings(); };
   $('#spd').onclick = () => { S.fast = !S.fast; save(); A.knapp(); renderSettings(); };
@@ -519,9 +544,13 @@ function openPuzzle(r) {
     },
     onFail: () => { ov.classList.add('shake'); setTimeout(() => ov.classList.remove('shake'), 300); },
   });
-  $('.x', ov).onclick = () => { pz.stop(); curPz = null; closeOv(); };
+  $('.x', ov).onclick = () => { GD.stang(); pz.stop(); curPz = null; closeOv(); };
+  if (S.guide === 3 && r.id === 1) {
+    S.guide = 4; const sl = $('.pz-slider', ov);
+    if (sl) { GD.peka(sl, { nr: 4, rubrik: t('Sync the sound'), text: t('Drag the SOUND slider until the bang sits under the white CLAP frame. Then leave it there.'), onSkip: guideKlar }); $('input', sl)?.addEventListener('input', () => GD.stang(), { once: true }); }
+  }
 }
-function closeOv() { A.stopTone(); ov.hidden = true; ov.innerHTML = ''; ov.className = ''; A.setStatic(0); feed?.stop(); show(tab === 'boot' ? 'reels' : tab); }
+function closeOv() { if (turSteg < 0) GD.stang(); A.stopTone(); ov.hidden = true; ov.innerHTML = ''; ov.className = ''; A.setStatic(0); feed?.stop(); show(tab === 'boot' ? 'reels' : tab); }
 
 // ---------- uppspelningen ----------
 let runId = 0, skipNow = null;
@@ -678,7 +707,7 @@ async function logga(e, r, my) {
   feed.setScene({ ...feed.scene, folk: e.folk }); feed.frozen = true; feed.playVisas = 0; feed.speaker = null;
   $('.lower', ov).innerHTML = '';
   A.setStatic(0.1); A.pip(880, 0.08, 0.06, 'square');
-  const box = $('.logbox', ov), forst = !S.loggat, sek = forst ? 9 : e.folk.length > 3 ? 7 : 6;
+  const box = $('.logbox', ov), forst = !S.loggat, guideNu = forst && S.guide === 4, sek = forst ? 10 : e.folk.length > 3 ? 7 : 6;
   box.hidden = false; box.className = 'logbox';
   box.innerHTML = `<div class="log-h"><b>● LOG</b><span>${esc(t(e.text))}</span></div>${forst ? `<div class="log-tut">${esc(t('TAP EVERY FACE ON TAPE'))}</div>` : ''}<div class="log-bar"><i></i></div><div class="log-res"></div>`;
   await sleep0(60);
@@ -690,24 +719,27 @@ async function logga(e, r, my) {
     b.style.left = p.x * 100 + '%'; b.style.top = p.y * 100 + '%'; b.style.setProperty('--s', Math.max(0.12, p.r * 2) * 100 + '%');
     b.onclick = (ev) => {
       ev.stopPropagation(); if (slut || loggade.has(p.who)) return;
+      if (S.guide === 5) { GD.stang(); guideKlar(); }
       loggade.add(p.who); b.classList.add('ok'); A.slutare(); feed.fx('flash', 0.2);
       b.innerHTML = `<span class="tag" style="--c:${glomd(p.who) ? '#bbb' : CREW[p.who].col}">${esc(namn(p.who))}</span>`;
       if (loggade.size === pos.length) klar('alla');
     };
     knappar[p.who] = b; box.append(b);
   }
+  if (guideNu) { S.guide = 5; GD.peka($('.feedwrap', ov), { nr: 5, rubrik: t('Log every face'), text: t('Tap every face on tape before the bar runs out. Anyone you miss is forgotten.'), onSkip: guideKlar }); }
   const bar = $('.log-bar i', box), t0 = performance.now();
   const ticka = () => { if (slut || my !== runId) return; const k = 1 - (performance.now() - t0) / (sek * 1000); bar.style.width = Math.max(0, k) * 100 + '%'; bar.classList.toggle('snart', k < 0.35); if (k <= 0) { klar('tid'); return; } requestAnimationFrame(ticka); };
   requestAnimationFrame(ticka);
   const sista = setInterval(() => { if (!slut && (performance.now() - t0) / (sek * 1000) > 0.65) A.pip(1300, 0.03, 0.03, 'square'); }, 500);
   await vantan; slut = true; clearInterval(sista);
+  if (S.guide === 5) { GD.stang(); guideKlar(); }
   if (my !== runId) return;
   $('.log-tut', box)?.remove();
   const missade = e.folk.filter((w) => !loggade.has(w)), res = sparaLogg(e.id, loggade);
   kollaBedrifter();
   for (const w of missade) { const b = knappar[w]; if (b) { b.classList.add('miss'); b.innerHTML = `<span class="tag">▒▒▒</span>`; } }
   const ut = $('.log-res', box);
-  if (missade.length) { A.glomt(); feed.fx('glitch', 1.2); feed.fx('tracking', 0.8); ut.innerHTML = `<b class="bad">${esc(t(missade.length === 1 ? '1 FACE NOT LOGGED' : '{0} FACES NOT LOGGED', missade.length))}</b><span>${esc(t('The tape will forget them.'))}</span>`; }
+  if (missade.length) { A.glomt(); feed.fx('glitch', 1.2); feed.fx('tracking', 0.8); ut.innerHTML = `<b class="bad">${esc(t(missade.length === 1 ? '1 FACE NOT LOGGED' : '{0} FACES NOT LOGGED', missade.length))}</b><span>${esc(t('The tape will forget them.'))}</span>${S.tipsGlomd ? '' : `<span class="found">${esc(t('Replay this reel later to bring them back.'))}</span>`}`; S.tipsGlomd = true; save(); }
   else { A.klar(); ut.innerHTML = `<b class="good">${esc(t('ALL FACES ON TAPE'))}</b>`; }
   if (res.hittade.length) ut.innerHTML += `<span class="found">${esc(t('FOUND AGAIN: {0}', res.hittade.map((w) => CREW[w].name).join(', ')))}</span>`;
   feed.glomda = res.efter;
