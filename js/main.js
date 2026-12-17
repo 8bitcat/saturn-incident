@@ -4,7 +4,7 @@
 // All text går genom t() (js/i18n.js). Spelets texter är engelska.
 import { VERSION, SAVE_KEY, APP_ID, slappDatum, slappt, nu } from './config.js';
 import { t } from './i18n.js';
-import { REELS, COMING, INTRO_POSTS, DOCS, CREW, SIX, LABELS, BOARD, ALWAYS_POST, ENDINGS } from './story.js';
+import { REELS, COMING, INTRO_POSTS, DOCS, CREW, SIX, LABELS, BOARD, ALWAYS_POST, ENDINGS, SVAR, KOM } from './story.js';
 import { Feed, portratt, tallyPortratt } from './feed.js';
 import { ACHIEVEMENTS, TALLY_FILE } from './samling.js';
 import { mountPuzzle } from './puzzles.js';
@@ -38,11 +38,12 @@ const stat = (h) => { try { globalThis.stats8?.h(h); } catch { /* ok */ } };
 //   oppnat = { rulle: true } (NEW-märket på rulle 5–8 försvinner), annonserad = { rulle: true } («Previously on…»-rutan)
 //   sett = { bedr, etik, vol, tally } – vad spelaren har sett på FILES/CREW (NEW-märkena, E6)
 //   gc = { id: true } bedrifter som Game Center har tagit emot (1.1, js/gc.js)
+//   svar = { rulle: 0|1|2 } vad spelaren svarade i tråden efter rullen (s3, SVAR i story.js)
 const fresh = () => ({ v: 1, handle: '', decoded: {}, played: {}, read: {}, seen: {}, log: {}, missad: {}, aterfunnen: {}, sound: true, music: true, fast: false, runs: 0, sessioner: 0, loggat: false,
-  pussel: {}, etiketter: {}, look: 'standard', bedrifter: {}, premiar: 0, oppnat: {}, annonserad: {}, sett: { bedr: {}, etik: {}, vol: {}, tally: false }, gc: {} });
+  pussel: {}, etiketter: {}, look: 'standard', bedrifter: {}, premiar: 0, oppnat: {}, annonserad: {}, sett: { bedr: {}, etik: {}, vol: {}, tally: false }, gc: {}, svar: {} });
 let S;
 let fanns = false;
-try { const r = localStorage.getItem(SAVE_KEY); const j = JSON.parse(r || 'null'); fanns = !!j?.handle; S = { ...fresh(), ...(j && j.v ? j : {}) }; S.sett = { ...fresh().sett, ...(S.sett || {}) }; } catch { S = fresh(); }
+try { const r = localStorage.getItem(SAVE_KEY); const j = JSON.parse(r || 'null'); fanns = !!j?.handle; S = { ...fresh(), ...(j && j.v ? j : {}) }; S.sett = { ...fresh().sett, ...(S.sett || {}) }; S.svar ||= {}; } catch { S = fresh(); }
 const save = () => { S.sedd = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch { /* ok */ } };
 if (S.handle) { S.sessioner++; save(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && S.handle) save(); });
@@ -113,6 +114,12 @@ function allPosts() {
     if (r.id === 1) DO.POSTS.slice(0, antalRemsor()).forEach((p, i) => out.push({ k: 'd:' + i, u: p[0], b: p[1] }));
     // s7: när Halcyon-dokumentet är läst kommenterar kat_static det efter rulle 4
     if (r.id === 4 && S.read.halcyon) out.push({ k: 'halcyon', u: 'kat_static', b: "Someone opened the Halcyon transfer sheet from the reel 4 canister. Same Kestrel, same recorder. If you weren't here for HALCYON_FDR.bin, that thread is still up: 2011 Jupiter Incident. Different planet. Same silence." });
+    // s3: den frivillige minns vad du svarade efter förra rullen
+    const forra = SVAR[r.id - 1]?.val[S.svar[r.id - 1]];
+    if (forra) out.push({ k: 'e:' + r.id, u: forra[2], b: KOM[forra[0]][r.id % 3] + ' "' + forra[1] + '"' });
+    // s3: ditt svar efter rullen och den frivilliges svar
+    const mitt = SVAR[r.id]?.val[S.svar[r.id]];
+    if (mitt) out.push({ k: 's:' + r.id, u: '{handle}', b: mitt[1] }, { k: 's:' + r.id + ':v', u: mitt[2], b: mitt[3] });
     for (const w of SIX) {
       if (S.missad[w] !== r.id) continue;
       if (g.has(w)) out.push({ k: 'g:' + w, u: ['lurker_77', 'reelrat', 'tapehead_99'][SIX.indexOf(w) % 3], b: VEM[w], spok: true });
@@ -395,10 +402,24 @@ async function renderThread() {
   if (my !== threadAnim) return;
   view.onclick = null; save(); updateBadge();
   kollaBedrifter();
+  svarsRuta(box, b);
   if (nx) { b.classList.remove('vantar'); b.onclick = () => { GD.stang(); A.knapp(true); show('reels'); openReel(nx); };
     if (S.guide === 2 && nx.id === 1) { S.guide = 3; GD.peka(b, { nr: 3, rubrik: t('Restore reel 01'), text: t('The board needs the reels restored one by one. Tap RESTORE REEL 01.'), onSkip: guideKlar }); } }
   else if (S.played[4] && nastaAvsnitt()) box.append(el('div', 'post sys', `<div class="b">${esc(t('Next reel uploads in {0}.', nedrakning(slappDatum(nastaAvsnitt().id) - nu())))}</div>`));
   view.scrollTop = view.scrollHeight;
+}
+
+// s3: svara i tråden – efter den senast spelade rullen, en gång per rulle
+function svarsRuta(box, fore) {
+  const r = Math.max(0, ...REELS.filter((x) => S.played[x.id]).map((x) => x.id)), q = SVAR[r];
+  if (!q || S.svar[r] != null || S.ending) return;
+  const d = el('div', 'svarbox', `<small>${esc(t('REPLY AS {0}', S.handle))}</small><b>${esc(t(q.fraga))}</b>`);
+  q.val.forEach((v, i) => {
+    const k = el('button', 'svarval', esc(tt(v[1], glomda())));
+    k.onclick = (e) => { e.stopPropagation(); A.knapp(true); S.svar[r] = i; save(); stat(`svar_r${r}_${v[0]}`); renderThread(); };
+    d.append(k);
+  });
+  if (fore) box.insertBefore(d, fore); else box.append(d);
 }
 
 // ---------- dokumenten ----------
@@ -711,8 +732,13 @@ async function play(r, { spola = false } = {}) {
   let sayIdx = 0, etk = null;
   const bortEtk = () => { etk?.remove(); etk = null; };
   await sleep(800);
-  for (const e of r.ev) {
+  for (let e of r.ev) {
     if (my !== runId) return;
+    if (e.k === 'eko') {   // s3: ditt senaste svar i tråden syns i bild
+      const n = Math.max(0, ...Object.keys(S.svar).map(Number).filter((x) => x < r.id && SVAR[x]?.val[S.svar[x]]));
+      if (!n) continue;
+      e = { k: 'note', text: e.text.replace('{svar}', SVAR[n].val[S.svar[n]][1]), mitt: true };
+    }
     if (e.k === 'say') {
       const idx = sayIdx++, g = feed.glomda, txt = tt(e.text, g), m = tid[`s${pad(r.id)}-${pad(idx)}`];
       if (filmNu && film.paused && !film.ended) filmAv();
@@ -732,8 +758,8 @@ async function play(r, { spola = false } = {}) {
       if (promo) { low.innerHTML = `<div class="vote promo"><small>BRIGHTWAVE · ${esc(t('NEXT TIME ON SIX TO SATURN'))}</small><b>${esc(promo[1])}</b></div>`; A.bling(); }
       else if (up && /VOTE RESULT/.test(up[1])) low.innerHTML = `<div class="vote"><small>BRIGHTWAVE · ${esc(up[1])}</small><b class="rolling">▒▒▒</b></div>`;
       else if (up) { low.innerHTML = `<div class="vote"><small>BRIGHTWAVE · ${esc(t('VOTE RESULT – FOR FUN ONLY'))}</small><b>${esc(up[1])}</b></div>`; A.bling(); }
-      else low.innerHTML = `<div class="lt note">${esc(txt)}</div>`;
-      line('note', esc(txt));
+      else low.innerHTML = `<div class="lt note${e.mitt ? ' mitt' : ''}">${esc(txt)}</div>`;
+      line(e.mitt ? 'note mitt' : 'note', esc(txt));
       await sleep(1400 * sp);
     } else if (e.k === 'tc') feed.tc = e.text;
     else if (e.k === 'scene') { bortEtk(); feed.setScene(e.o); }

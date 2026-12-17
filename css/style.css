@@ -296,6 +296,13 @@ button, a.vcr { font: inherit; color: inherit; }
 .post { padding: 8px 10px; margin-bottom: 6px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--purple); border-radius: 3px; }
 .post .u { font-weight: bold; font-size: 12px; }
 .post .u small { float: right; color: #5a5468; font-weight: normal; }
+/* s3: svara i tråden */
+.svarbox { margin: 10px 0 12px; padding: 10px; border: 1px dashed var(--cyan); border-radius: 3px; background: rgba(63,240,255,0.05); animation: svarin 0.4s ease-out both; }
+@keyframes svarin { from { transform: translateY(10px); opacity: 0; } }
+.svarbox small { display: block; color: var(--cyan); font-size: 11px; letter-spacing: 0.15em; }
+.svarbox > b { display: block; margin: 4px 0 8px; font-size: 13px; color: var(--cream); font-weight: normal; }
+.svarval { display: block; width: 100%; min-height: 44px; margin-top: 6px; padding: 8px 10px; text-align: left; border: 1px solid var(--line); border-left: 3px solid var(--cyan); border-radius: 3px; background: var(--panel); color: var(--cream); font: 13px/1.35 inherit; font-family: inherit; cursor: pointer; }
+.svarval:active { background: rgba(63,240,255,0.15); }
 .post .b { margin-top: 2px; color: #e2dcec; font-size: 13px; }
 .post.spok { border-left-color: var(--cream); background: #19171d; }
 .post.spok .b { color: var(--cream); animation: darr 0.3s steps(2) 3; }
@@ -484,3 +491,4 @@ button.dropout { cursor: pointer; box-shadow: 0 0 14px rgba(63,240,255,0.15); }
 .slut-t hr { border: 0; border-top: 1px dashed var(--line); margin: 20px 0; }
 .slut-t .vcr { width: 100%; margin-top: 10px; }
 .bumper.slutval h3 { font-size: 26px; color: var(--pink); }
+.lt.note.mitt, .chat .l.note.mitt { color: var(--cyan); }

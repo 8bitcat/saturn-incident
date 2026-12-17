@@ -29,6 +29,8 @@ const FX = (name, arg) => ({ k: 'fx', name, arg });
 const W = (ms) => ({ k: 'wait', ms });
 const LOG = (o) => ({ k: 'log', ...o });
 const EDIT = (text) => ({ k: 'edit', text });
+// s3: spelarens senaste svar i tråden syns i bild ({svar}); hoppas över om hen inte har svarat
+const EKO = (text) => ({ k: 'eko', text });
 const ET = (x, y) => ({ k: 'label', x, y });
 
 export const CREW = {
@@ -388,6 +390,7 @@ export const REELS = [
       S('PRIYA', 'Rewind it.'),
       FX('rewind'),
       N('[One. Two. Three. Four. Five. And six.]'),
+      EKO('[under the count, a line of text scrolls past: {handle}: "{svar}"]'),
       S('DALE', "That's a six count, Eli. We're five."),
       S('ELI', 'Six bunks. Six suits. Six mugs. Moose, how many mugs are on the rack?'),
       S('MARCUS', "Six. One's for… for guests."),
@@ -600,6 +603,7 @@ export const REELS = [
       N('[five handprints in the frost. on the outside of the glass.]'),
       S('MARCUS', "That's… that's five hands. Somebody high-five the window back."),
       N('[nobody does]'),
+      EKO('[letters in the frost, traced from the outside: {handle} – "{svar}"]'),
       S('PRIYA', "Seventy-two. Seventy-two. I'm fine. I'm counting my pulse. Seventy-four."),
       FX('tick', 4),
       SC({ s: 'fonster', folk: ['DALE', 'PRIYA', 'LENA', 'MARCUS', 'ELI'], frost: 4 }),
@@ -708,6 +712,7 @@ export const REELS = [
       N('[a frame flickers on the monitor: a web page. a thread. handles. timestamps from 2026.]'),
       S('ELI', "A board. People… restoring the reels. Logging us. That's — that's this tape. Someone is watching this tape."),
       N('[TAPE METADATA · LAST VIEWED BY: {handle}]'),
+      EKO('[the newest post on the board: {handle}: "{svar}"]'),
       S('ELI', '{handle}. Is that how you say it?'),
       W(900),
       S('ELI', "You can see them, can't you. Dale. Lena. Me. The ones we lost. Keep them. Please. Don't let it count them."),
@@ -994,6 +999,62 @@ export const ENDINGS = {
   },
   // båda sluten: den sista bandet från Meridian (Kestrel ground 2011-03-30) och länken till Jupiter
   efter: ['KESTREL GROUND · 2011-03-30', 'A last tape from Meridian arrives. Recorded on the day the storm caught its tail – weeks after it was received.', 'DALE: "Do not send anyone to Jupiter."', 'Halcyon launched the next morning.'],
+};
+
+// s3: svara i tråden. Efter varje rulle (1–11) väljer spelaren ett av tre svar: t = de är riktiga människor,
+// d = tvivel (det är bara band), s = skydda dem. Den frivillige som svarar minns det efter nästa rulle (KOM),
+// och det senaste svaret syns på Elis skärm i rulle 6, 9 och 11 (EKO-steget). [ton, ditt inlägg, vem svarar, svaret]
+export const SVAR = {
+  1: { fraga: 'kat_static asks the board: what did you see?', val: [
+    ['t', 'Six people. Real ones. Lena laughed at her own storm shot.', 'kat_static', 'Good. Hold on to that. Log them like they are people, not footage.'],
+    ['d', 'Six actors on a set. Reality TV was always staged.', 'orbitalgrief', 'Staged sets do not launch from Kestrel. Keep watching.'],
+    ['s', 'Whatever happened to them, we should not lose a single face.', 'reelrat', 'then use headphones. the count off is the part you lose first.'] ] },
+  2: { fraga: 'reelrat wants to know: did you hear it too?', val: [
+    ['t', 'I heard it. Somebody counted. Somebody who is not in the list.', 'reelrat', 'thank you. i thought i was the only one.'],
+    ['d', 'Hiss on a 15-year-old tape. Our ears fill in the gaps.', 'vhs_vera', 'Mostly true. Mostly.'],
+    ['s', 'Whatever is counting, I am counting them back. Six.', 'reelrat', 'six. say it every reel. out loud.'] ] },
+  3: { fraga: 'The diary room chair. orbitalgrief: was it empty?', val: [
+    ['t', 'Sam was in it. Under the noise. I saw her.', 'orbitalgrief', 'So did vera. That makes three of us.'],
+    ['d', 'Empty chair. The audio is from another take.', 'b_roll', 'Not this one. There is no cut for forty seconds. I checked.'],
+    ['s', 'Empty or not, I logged her. She talked, so she was there.', 'kat_static', 'Then we listen. That is the job now.'] ] },
+  4: { fraga: 'The vote said SAM. kat_static: what now?', val: [
+    ['t', 'A vote for fun does not erase a person. Sam is still on tape.', 'kat_static', 'She is. As long as somebody logs her.'],
+    ['d', 'It was a fan vote. It cannot have done anything.', 'tapehead_99', 'Then explain why the date stamps jump 108 days right after it.'],
+    ['s', 'We keep Sam on every reel from now on. No exceptions.', 'vhs_vera', 'I will write her name on the canister. In pen.'] ] },
+  5: { fraga: 'Two takes of the same Tuesday. grainfield: which one is real?', val: [
+    ['t', 'Take one. Six people. Take two is the lie.', 'grainfield', 'Take one has the cleaner edge code. Agreed. – g.'],
+    ['d', 'Both. They shot it twice and kept the better one.', 'grainfield', 'Then why does take two have one shadow too few? – g.'],
+    ['s', 'Does not matter. We log Sam in both.', 'kat_static', 'Yes. Both takes. Every frame she is in.'] ] },
+  6: { fraga: 'Bunk 6 was storage. deadair_dan is listening.', val: [
+    ['t', 'Somebody slept in that bunk. Storage does not get its bed made.', 'deadair_dan', 'Master control had six beds on the manifest. I remember the paperwork.'],
+    ['d', 'Storage is storage. Crews rearrange.', 'deadair_dan', 'Crews do not rearrange a bunk during a live season. I ran nights.'],
+    ['s', 'Leave the bunk alone. Whoever it was might come back.', 'vhs_vera', 'That is the kindest thing anyone has posted here.'] ] },
+  7: { fraga: 'Something was written on the pillow. count_me_in is first again.', val: [
+    ['t', 'It was her handwriting. Sam wrote it.', 'count_me_in', 'counting along. 6.'],
+    ['d', 'Anyone could have written that.', 'count_me_in', 'counting along. 5.'],
+    ['s', 'Whoever wrote it wanted to be remembered. So I will.', 'count_me_in', 'counting along. 6. thank you.'] ] },
+  8: { fraga: 'The network is counting. kat_static: are you still with us?', val: [
+    ['t', 'Still here. They were real. I am not stopping now.', 'kat_static', 'Good. Four reels left. Stay.'],
+    ['d', 'I think someone is messing with us. Same as Halcyon.', 'orbitalgrief', 'Halcyon was not a prank either. Ask the Jupiter thread.'],
+    ['s', 'Still here. Somebody has to keep the count honest.', 'reelrat', 'you and me. six.'] ] },
+  9: { fraga: 'The frost counted down from five. ringwatcher: what did the plume do?', val: [
+    ['t', 'It waved. Somebody was on the other side of that window.', 'ringwatcher', 'The light curve agrees with you. That is not ice.'],
+    ['d', 'Ice geysers. That is what Enceladus does.', 'cassini_kid', 'Geysers do not leave handprints on the inside of the glass.'],
+    ['s', 'I counted the handprints. All six. I am keeping that frame.', 'kat_static', 'Pinned. Thank you.'] ] },
+  10: { fraga: 'Marcus did a tight ten for a planet. b_roll asks: what was in the window?', val: [
+    ['t', 'The spokes. They were listening to the jokes.', 'b_roll', 'Forty seconds of empty window. Eli wanted us to see it.'],
+    ['d', 'Nothing. An empty window and a long take.', 'b_roll', 'Long takes are never nothing. Not with Eli.'],
+    ['s', 'Marcus was holding them together. Somebody had to.', 'vhs_vera', 'Someone else wrote the last line on his set list. Look at the hand.'] ] },
+  11: { fraga: 'LAST VIEWED BY: you. kat_static is waiting.', val: [
+    ['t', 'It is me. I do not know how. But it is me.', 'kat_static', 'Then you have been here longer than any of us.'],
+    ['d', 'A metadata glitch. Somebody edited the file.', 'tapehead_99', 'The file was sealed in 2011. Nobody edited it.'],
+    ['s', 'If Eli can see the board, I want him to know we are here.', 'lurker_77', 'he knows. he waved.'] ] },
+};
+// s3: den frivillige minns ditt svar efter nästa rulle, efter tonen på det du skrev
+export const KOM = {
+  t: ['You were right about them being real, {handle}.', 'I keep coming back to what you said, {handle}.', '{handle} called it.'],
+  d: ['{handle} still thinks it is just tape. I hope you are right.', 'Ask {handle}. They were sure it was nothing.', '{handle}, still think it is hiss?'],
+  s: ['{handle} said we keep every face. Still doing that.', 'Doing what {handle} said: nobody gets lost.', '{handle}, I logged them all, like you asked.'],
 };
 
 export const VOLUNTEERS = vol;
