@@ -117,7 +117,7 @@ async function losPussel(p, nr, bild) {
   ok(true, `minispel ${nr} (${def.type}) löst`);
 }
 const vantaTraden = async (p) => { for (let k = 0; k < 120; k++) { if (!(await p.isVisible('.typing'))) { await p.waitForTimeout(400); if (!(await p.isVisible('.typing'))) return; } await p.waitForTimeout(250); } };
-const stangModal = async (p, bild) => { if (await p.isVisible('.modal')) { if (bild) await shot(p, bild); await p.click('#nnej'); return true; } return false; };
+const stangModal = async (p, bild) => { if (await p.isVisible('.modal')) { if (bild) await shot(p, bild); await p.click('#nnej, #tnej'); return true; } return false; };
 
 // ================= varv 1: alla loggas =================
 {
@@ -141,7 +141,7 @@ const stangModal = async (p, bild) => { if (await p.isVisible('.modal')) { if (b
     const r = await spelaRulle(p, { logBild: nr === 1 ? 'log-r1' : nr === 2 ? 'log-r2' : null });
     if (nr === 1) await shot(p, 'rulle-1-slut');
     ok(await p.isVisible('.ov-foot'), `rulle ${nr} spelad (${r.loggar} LOG, ${r.etiketter} bandetikett)`);
-    await stangModal(p, nr === 1 ? 'notisruta' : null);
+    await stangModal(p, nr === 1 ? 'notisruta' : nr === 3 ? 'teaser-r3' : null);
     if (nr === 2) { await p.evaluate(() => { window.__sat.play(2); }); await p.waitForTimeout(2600); await shot(p, 'rulle-2-bild'); await spelaRulle(p); ok(await p.isVisible('.ov-foot'), 'rulle 2 omspelad'); await stangModal(p); }
     if (nr < 4) await p.click('#footNext');
   }

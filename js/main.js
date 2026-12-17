@@ -704,7 +704,9 @@ async function play(r, { spola = false } = {}) {
   const bb = el('button', 'vcr', `<span class="ic">⏏</span>${esc(t('BACK TO REELS'))}`); bb.id = 'footReels'; bb.onclick = () => { A.knapp(); stopFeed(); closeOv(); show('reels'); }; foot.append(bb);
   // glada ögonblick: först notisfrågan (en gång, efter första rullen), annars kanske betygsfrågan
   // notisfrågan först när väntan på nästa sändning börjar (ingen spelbar rulle kvar), så att «every Tuesday» stämmer
-  if (forstaGangen && (Q.get('notisruta') === '1' || (!nx && await NT.kanFraga()))) notisRuta(foot, r.id);
+  // p3: i slutet av rulle 3 (sista gratisrullen) en «NEXT TIME ON»-skylt med VHS-asken och säsongspasset, en gång
+  if (forstaGangen && r.id === K.FREE && K.last(K.FREE + 1) && !S.teaserVisad) { S.teaserVisad = true; save(); nastaGang(foot); }
+  else if (forstaGangen && (Q.get('notisruta') === '1' || (!nx && await NT.kanFraga()))) notisRuta(foot, r.id);
   else if (forstaGangen) betygOgonblick('rulle', { ny: S.sessioner < 2 });
 }
 // E3: rullens gömda bandetikett syns i bilden tills nästa scen eller LOG; ett tryck och den är tagen
@@ -799,6 +801,18 @@ async function logga(e, r, my) {
 }
 
 // ---------- notisfrågan: spelets egen ruta först, sedan iOS ----------
+function nastaGang(foot) {
+  const r4 = REEL(K.FREE + 1);
+  const m = el('div', 'modal', `<div class="bumper teaser"><small>BRIGHTWAVE · ${esc(t('NEXT TIME ON SIX TO SATURN'))}</small>
+    <div class="vhswrap"><div class="vhsbox"><div class="vb-top">BRIGHTWAVE HOME VIDEO</div><div class="vb-t"><b>SIX</b><i>TO</i><b>SATURN</b></div><div class="vb-s">${esc(t('THE COMPLETE SEASON'))}</div><div class="vb-ring"></div></div></div>
+    <h3>REEL ${pad(r4.id)} · ${esc(t(r4.title))}</h3>
+    <p class="onair">${esc(t('Live vote night. Six crew on the ballot. The tape keeps rolling after the broadcast ends.'))}</p>
+    <p>${esc(t('Reels 1–3 were free. One purchase restores the rest of the season.'))}</p>
+    <button class="vcr big" id="tsea"><span class="ic">▶</span>${esc(t('SEE THE SEASON PASS'))}</button><button class="vcr" id="tnej">${esc(t('NOT NOW'))}</button></div>`);
+  (foot.parentNode || ov).append(m); A.bling(); stat('teaser_visad');
+  $('#tsea', m).onclick = () => { A.knapp(true); m.remove(); feed?.stop(); paywall(() => openReel(r4), 'r3slut'); };
+  $('#tnej', m).onclick = () => { A.knapp(); m.remove(); };
+}
 function notisRuta(foot, rulle = 0) {
   stat('notis_fragad'); stat(`notis_fragad_r${rulle}`);   // p1: efter vilken rulle frågan kom
   const m = el('div', 'modal', `<div class="bumper"><small>BRIGHTWAVE</small><h3>${esc(t("DON'T MISS AN EPISODE"))}</h3>
