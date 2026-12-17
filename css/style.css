@@ -492,3 +492,24 @@ button.dropout { cursor: pointer; box-shadow: 0 0 14px rgba(63,240,255,0.15); }
 .slut-t .vcr { width: 100%; margin-top: 10px; }
 .bumper.slutval h3 { font-size: 26px; color: var(--pink); }
 .lt.note.mitt, .chat .l.note.mitt { color: var(--cyan); }
+
+/* s4: bevistavlan – korkskiva, lappar med nål, röd tråd när fallet är kopplat */
+.tavla { display: grid; gap: 12px; margin: 0 0 14px; padding: 14px 10px; border-radius: 6px; background: repeating-radial-gradient(circle at 30% 40%, #8a6a44 0 2px, #7d5e3b 2px 5px); box-shadow: inset 0 0 0 4px #4a3520, inset 0 0 20px rgba(0,0,0,0.5); }
+.tkort { position: relative; display: block; width: 100%; padding: 14px 12px 10px; border: 0; border-radius: 2px; text-align: left; background: repeating-linear-gradient(var(--cream) 0 17px, #d9cfb4 17px 18px); color: var(--ink); transform: rotate(var(--rot, 0deg)); box-shadow: 0 3px 8px rgba(0,0,0,0.5); font-family: inherit; cursor: pointer; }
+.tkort small { display: block; font-size: 10px; letter-spacing: 0.15em; color: #7a1a1a; }
+.tkort b { display: block; margin: 4px 0 6px; font: 15px/1.3 var(--hand); color: #1b2a8a; font-weight: normal; }
+.tk-doc { display: inline-block; margin: 3px 4px 0 0; padding: 1px 5px; font-size: 10px; background: #d9c48e; color: #3a2c12; border-radius: 2px; }
+.tk-doc.olast { background: #ff4fb0; color: #fff; }
+.tk-svar { display: block; font-size: 11px; letter-spacing: 0.1em; color: #5a5468; }
+.tk-svar em { font-style: normal; font-weight: bold; font-size: 13px; padding: 1px 6px; background: var(--ink); border-radius: 2px; }
+.tk-pin { position: absolute; top: -5px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff8a8a, #b01818); box-shadow: 1px 2px 2px rgba(0,0,0,0.5); }
+.tkort.last { opacity: 0.6; cursor: default; }
+.tkort.klar { box-shadow: 0 3px 8px rgba(0,0,0,0.5), -4px 0 0 #c81e1e; }
+.tkort.klar::after { content: ''; position: absolute; right: 10px; top: 8px; width: 34px; border-top: 2px solid #c81e1e; transform: rotate(-20deg); }
+.tavlaval p { margin: 0; font-size: 14px; line-height: 1.4; }
+.tv-val { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tvk { min-height: 64px; padding: 6px; border: 1px solid var(--line); border-radius: 4px; background: #1a1622; color: var(--cream); font-family: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.tvk small { display: block; font-size: 9px; letter-spacing: 0.15em; color: #8a8298; }
+.tvk b { display: block; margin-top: 3px; font-size: 13px; }
+.tvk.fel { opacity: 0.35; text-decoration: line-through; }
+.tvk.skak { animation: shake 0.3s; }

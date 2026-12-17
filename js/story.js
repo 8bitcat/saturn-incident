@@ -1057,4 +1057,29 @@ export const KOM = {
   s: ['{handle} said we keep every face. Still doing that.', 'Doing what {handle} said: nobody gets lost.', '{handle}, I logged them all, like you asked.'],
 };
 
+// s4: bevistavlan under FILES. Ett fall öppnas när dokumenten i «kraver» är lästa. Spelaren kopplar
+// dokumentet till ett ansikte (f:), ett annat dokument (d:) eller ett tal (n:). Rätt koppling ger ett dolt inlägg.
+export const TAVLA = [
+  { id: 'seat5', kraver: ['seating', 'seating5'], fraga: 'Rev B of the seating chart says SEAT 5 was always STORAGE. Who sat there first?',
+    val: ['f:SAM', 'f:PRIYA', 'f:LENA', 'f:ELI'], ratt: 'f:SAM',
+    post: ['vhs_vera', 'Pinned the two seating charts side by side. Rev A: Delgado, seat 5. Rev B: storage, "corrected to five". Somebody corrected a person away, and Eli wrote her back in pencil.'] },
+  { id: 'pen', kraver: ['stowage'], fraga: 'Bunk 6 held one pillow, one mug and one blue pen. Which paper is in the same hand as the pillow?',
+    val: ['d:samletter', 'd:medlog', 'd:setlist', 'd:tapelog'], ratt: 'd:samletter',
+    post: ['grainfield', 'The back of the winner letter and the pillow: same blue pen, same loop on the S. "I entered as a JOKE." She was there. – g.'] },
+  { id: 'marks', kraver: ['votecard'], fraga: 'The episode 4 vote card: 31 callers, 37 tally marks. How many marks did nobody make?',
+    val: ['n:1', 'n:5', 'n:6', 'n:31'], ratt: 'n:6',
+    post: ['tapehead_99', 'Six marks too many on the vote card. Six. The card was "already marked" before the operator sat down. Somebody voted six times, and it was not a caller.'] },
+  { id: 'count', kraver: ['stormnotes', 'rotation'], fraga: 'Lena wrote "it is not rotating. it is counting." under the storm. Where did she write it first?',
+    val: ['d:rotation', 'd:medlog', 'd:casting', 'd:stowage'], ratt: 'd:rotation',
+    post: ['ringwatcher', 'Lena wrote it on radio day, D1309, a month before the storm. The day got longer every reel. Not a planet slowing down. A clock.'] },
+  { id: 'hand', kraver: ['medlog', 'medlog16'], fraga: 'Page 16 of the medical log is in a different hand, signed D.W. Whose?',
+    val: ['f:DALE', 'f:PRIYA', 'f:ELI', 'f:MARCUS'], ratt: 'f:DALE',
+    post: ['cassini_kid', 'D.W. is Dale Whitaker. Priya kept the log for 1,458 days, and then it was always Dale. The pulse in the margin is still hers.'] },
+  { id: 'rest', kraver: ['setlist', 'tightten'], fraga: "\"the rest\" is crossed out on both of Marcus's lists, in someone else's hand. Who says \"and the rest\"?",
+    val: ['f:TALLY', 'f:ELI', 'f:SAM', 'f:DALE'], ratt: 'f:TALLY',
+    post: ['count_me_in', 'counting along. 6. and the rest.'] },
+];
+// alla sex kopplade: ett sista inlägg som kopplar ihop tavlan med {handle}
+export const TAVLA_KLAR = ['kat_static', '{handle} pinned the whole board. Seat, pen, marks, clock, hand, voice. Six strings, one name in the middle, and it is not any of theirs.'];
+
 export const VOLUNTEERS = vol;

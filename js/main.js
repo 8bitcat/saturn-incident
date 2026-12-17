@@ -4,7 +4,7 @@
 // All text går genom t() (js/i18n.js). Spelets texter är engelska.
 import { VERSION, SAVE_KEY, APP_ID, slappDatum, slappt, nu } from './config.js';
 import { t } from './i18n.js';
-import { REELS, COMING, INTRO_POSTS, DOCS, CREW, SIX, LABELS, BOARD, ALWAYS_POST, ENDINGS, SVAR, KOM } from './story.js';
+import { REELS, COMING, INTRO_POSTS, DOCS, CREW, SIX, LABELS, BOARD, ALWAYS_POST, ENDINGS, SVAR, KOM, TAVLA, TAVLA_KLAR } from './story.js';
 import { Feed, portratt, tallyPortratt } from './feed.js';
 import { ACHIEVEMENTS, TALLY_FILE } from './samling.js';
 import { mountPuzzle } from './puzzles.js';
@@ -39,11 +39,12 @@ const stat = (h) => { try { globalThis.stats8?.h(h); } catch { /* ok */ } };
 //   sett = { bedr, etik, vol, tally } – vad spelaren har sett på FILES/CREW (NEW-märkena, E6)
 //   gc = { id: true } bedrifter som Game Center har tagit emot (1.1, js/gc.js)
 //   svar = { rulle: 0|1|2 } vad spelaren svarade i tråden efter rullen (s3, SVAR i story.js)
+//   tavla = { fall: tid } rätt kopplade fall på bevistavlan (s4, TAVLA i story.js)
 const fresh = () => ({ v: 1, handle: '', decoded: {}, played: {}, read: {}, seen: {}, log: {}, missad: {}, aterfunnen: {}, sound: true, music: true, fast: false, runs: 0, sessioner: 0, loggat: false,
-  pussel: {}, etiketter: {}, look: 'standard', bedrifter: {}, premiar: 0, oppnat: {}, annonserad: {}, sett: { bedr: {}, etik: {}, vol: {}, tally: false }, gc: {}, svar: {} });
+  pussel: {}, etiketter: {}, look: 'standard', bedrifter: {}, premiar: 0, oppnat: {}, annonserad: {}, sett: { bedr: {}, etik: {}, vol: {}, tally: false }, gc: {}, svar: {}, tavla: {} });
 let S;
 let fanns = false;
-try { const r = localStorage.getItem(SAVE_KEY); const j = JSON.parse(r || 'null'); fanns = !!j?.handle; S = { ...fresh(), ...(j && j.v ? j : {}) }; S.sett = { ...fresh().sett, ...(S.sett || {}) }; S.svar ||= {}; } catch { S = fresh(); }
+try { const r = localStorage.getItem(SAVE_KEY); const j = JSON.parse(r || 'null'); fanns = !!j?.handle; S = { ...fresh(), ...(j && j.v ? j : {}) }; S.sett = { ...fresh().sett, ...(S.sett || {}) }; S.svar ||= {}; S.tavla ||= {}; } catch { S = fresh(); }
 const save = () => { S.sedd = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch { /* ok */ } };
 if (S.handle) { S.sessioner++; save(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && S.handle) save(); });
@@ -126,6 +127,9 @@ function allPosts() {
       else if (S.aterfunnen[w]) out.push({ k: 'f:' + w, u: 'kat_static', b: `Oh. It's ${CREW[w].name === 'MOOSE' ? 'Marcus' : CREW[w].full.replace(/^Capt\. |^Dr\. /, '').split(' ')[0]}. ${CREW[w].full}. How did all of us forget?` });
     }
   }
+  // s4: bevistavlans dolda inlägg, i den ordning de kopplades
+  TAVLA.filter((f) => S.tavla[f.id]).sort((a, b) => S.tavla[a.id] - S.tavla[b.id]).forEach((f) => out.push({ k: 'b:' + f.id, u: f.post[0], b: f.post[1] }));
+  if (TAVLA.every((f) => S.tavla[f.id])) out.push({ k: 'b:klar', u: TAVLA_KLAR[0], b: TAVLA_KLAR[1] });
   out.push(...slutPosts);
   return out;
 }
@@ -432,9 +436,12 @@ function renderFiles() {
     <div class="reelinfo">${esc(t('Paper that was packed with the reels. Each restored reel gives up what was in its canister.'))}</div><div id="docs"></div>
     ${S.played[1] ? `<div class="sec-h"><span>${esc(t('THE LOST FRAME'))}</span><b>${antalRemsor()}/${DO.REMSOR}</b></div>
     <div class="reelinfo">${esc(antalRemsor() >= DO.REMSOR ? t('Stuck to the leader of reel 1. Launch day, June 2007. Count the shadows.') : t("Stuck to the leader of reel 1. Clean one strip a day in TODAY'S DROPOUT under REELS."))}</div><div class="lostframe"><canvas id="lostcv"></canvas></div>` : ''}
+    ${tavlaFall().length ? `<div class="sec-h"><span>${esc(t('EVIDENCE BOARD'))}</span><b>${TAVLA.filter((f) => S.tavla[f.id]).length}/${TAVLA.length}</b></div>
+    <div class="reelinfo">${esc(t('Pin the papers to what they prove. A document, a face, a number. Every right string turns up something in THREAD.'))}</div><div class="tavla" id="tavla"></div>` : ''}
     <div class="sec-h"><span>${esc(t('ACHIEVEMENTS'))}</span><b>${nB}/${ACHIEVEMENTS.length}</b></div><div id="bedrifter"></div>
     ${GC.harGC() ? `<button class="vcr" id="gcfiles"><span class="ic">★</span>${esc(t('GAME CENTER'))}</button>` : ''}`;
   if ($('#lostcv')) requestAnimationFrame(() => { const c = $('#lostcv'); if (c) DO.ritaRutan(c, antalRemsor(), SIX.filter((w) => !glomda().has(w))); });
+  ritaTavla();
   // bandetiketterna: åtta platser, ▒ för de som saknas
   const et = $('#etiketter');
   for (const L of LABELS) {
@@ -460,6 +467,48 @@ function renderFiles() {
     box.append(b);
   }
 }
+// ---------- s4: bevistavlan ----------
+// ett fall syns när första rullen bakom dess dokument är spelad; det går att koppla när alla dokument är lästa
+const tavlaFall = () => TAVLA.filter((f) => f.kraver.every((id) => S.played[DOCS.find((d) => d.id === id)?.after]));
+const tavlaOppen = (f) => f.kraver.every((id) => S.read[id]);
+function tavlaNamn(v) {
+  const [typ, x] = [v[0], v.slice(2)];
+  if (typ === 'f') { const w = CREW[x]; if (x === 'TALLY') return { txt: t('THE TALLY'), col: w.col, typ: t('FACE') }; return { txt: glomda().has(x) ? '▒▒▒' : w.name, col: w.col, typ: t('FACE') }; }
+  if (typ === 'd') { const d = DOCS.find((y) => y.id === x); return { txt: skrubba(sub(d.name)), col: '#d9c48e', typ: t('PAPER') }; }
+  return { txt: x, col: 'var(--cream)', typ: t('NUMBER') };
+}
+function ritaTavla() {
+  const box = $('#tavla'); if (!box) return;
+  tavlaFall().forEach((f, i) => {
+    const klar = !!S.tavla[f.id], oppen = tavlaOppen(f), svar = klar ? tavlaNamn(f.ratt) : null;
+    const kallor = f.kraver.map((id) => DOCS.find((d) => d.id === id)).map((d) => `<span class="tk-doc${S.read[d.id] ? '' : ' olast'}">${esc(skrubba(sub(d.name)))}</span>`).join('');
+    const k = el('button', 'tkort' + (klar ? ' klar' : '') + (oppen ? '' : ' last'), `<i class="tk-pin"></i><small>${esc(t('CASE {0}', i + 1))}</small>${kallor}
+      <b>${esc(t(f.fraga))}</b><span class="tk-svar">${klar ? `<em style="color:${svar.col}">${esc(svar.txt)}</em>` : esc(oppen ? t('TAP TO PIN A STRING') : t('Read the papers first'))}</span>`);
+    k.style.setProperty('--rot', ((i % 3) - 1) * 0.8 + 'deg');
+    k.dataset.fall = f.id;
+    if (!klar && oppen) k.onclick = () => { A.initAudio(); A.knapp(); tavlaVal(f); };
+    box.append(k);
+  });
+}
+function tavlaVal(f) {
+  const m = el('div', 'modal', `<div class="bumper tavlaval"><small>${esc(t('EVIDENCE BOARD'))}</small><p>${esc(t(f.fraga))}</p><div class="tv-val"></div><button class="vcr" id="tvnej">${esc(t('NOT NOW'))}</button></div>`);
+  const lista = $('.tv-val', m);
+  [...f.val].sort(() => Math.random() - 0.5).forEach((v) => {
+    const n = tavlaNamn(v), b = el('button', 'tvk', `<small>${esc(n.typ)}</small><b style="color:${n.col}">${esc(n.txt)}</b>`);
+    b.dataset.val = v;
+    b.onclick = () => {
+      if (v !== f.ratt) { A.fel(); b.classList.remove('skak'); void b.offsetWidth; b.classList.add('skak', 'fel'); b.disabled = true; stat('tavla_fel'); return; }
+      A.klar(); S.tavla[f.id] = Date.now(); save(); stat(`tavla_${f.id}`); m.remove();
+      if (TAVLA.every((x) => S.tavla[x.id])) stat('tavla_klar');
+      toast('📌 ' + t('STRING PINNED'), t('Something new turned up in THREAD.'));
+      show('files'); requestAnimationFrame(() => $(`[data-fall="${f.id}"]`)?.scrollIntoView({ block: 'center' }));
+    };
+    lista.append(b);
+  });
+  $('#tvnej', m).onclick = () => { A.knapp(); m.remove(); };
+  $('#app').append(m);
+}
+
 async function openDoc(d, tillbaka = 'files') {
   const my = ++runId, g = glomda();
   ov.hidden = false; ov.className = 'doc-ov';
