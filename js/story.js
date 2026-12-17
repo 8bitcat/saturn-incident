@@ -649,6 +649,16 @@ export const DOCS = [
     'RESULT ............................. DELGADO',
     'Operator note: "card was already marked when I sat down??"',
   ] },
+  // s7 (rapporten 17 dec): Jupiter-bandet. Dolt tills röstkortet är läst; kopplar ihop med 2011 Jupiter Incident
+  { id: 'halcyon', after: 4, efter: 'votecard', lank: 'jupiter', name: 'kestrel_halcyon_transfer_2011.txt', lines: [
+    'KESTREL AEROSPACE – ASSET TRANSFER (INTERNAL)',
+    'FROM: MERIDIAN · Saturn · Brightwave contract TERMINATED',
+    'TO:   HALCYON  · Jupiter · launch window +11 weeks',
+    'Telemetry stack ......... reassigned',
+    'Flight recorder ......... same model (see HALCYON_FDR.bin)',
+    'Broadcast uplink ........ removed – "no cameras this time"',
+    '(handwritten) Same company. Same silence. Different planet. — k.',
+  ] },
   // rulle 5–8 (STORY.md «Recovered documents»): samma placeringslista med fem platser, Priyas logg, Elis bandlogg,
   // Lenas stormanteckningar, BRIGHTWAVE:s avsnittsschema med titlar ingen skrev och Marcus låtlista
   { id: 'seating5', after: 5, name: 'meridian_seating_chart_revB.xls', lines: [

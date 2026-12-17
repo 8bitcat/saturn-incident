@@ -105,6 +105,8 @@ function allPosts() {
   for (const r of REELS) {
     if (!S.played[r.id]) continue;
     r.posts.forEach((p, i) => out.push({ k: `r${r.id}:${i}`, u: p[0], b: p[1] }));
+    // s7: när Halcyon-dokumentet är läst kommenterar kat_static det efter rulle 4
+    if (r.id === 4 && S.read.halcyon) out.push({ k: 'halcyon', u: 'kat_static', b: "Someone opened the Halcyon transfer sheet from the reel 4 canister. Same Kestrel, same recorder. If you weren't here for HALCYON_FDR.bin, that thread is still up: 2011 Jupiter Incident. Different planet. Same silence." });
     for (const w of SIX) {
       if (S.missad[w] !== r.id) continue;
       if (g.has(w)) out.push({ k: 'g:' + w, u: ['lurker_77', 'reelrat', 'tapehead_99'][SIX.indexOf(w) % 3], b: VEM[w], spok: true });
@@ -393,7 +395,7 @@ async function renderThread() {
 
 // ---------- dokumenten ----------
 function renderFiles() {
-  const docs = DOCS.filter((d) => S.played[d.after]), nya = docs.filter((d) => !S.read[d.id]).length;
+  const docs = DOCS.filter((d) => S.played[d.after] && (!d.efter || S.read[d.efter])), nya = docs.filter((d) => !S.read[d.id]).length;
   const nE = nEtiketter(), nB = ACHIEVEMENTS.filter((a) => S.bedrifter[a.id]).length;
   view.innerHTML = `<div class="sec-h"><span>${esc(t('TAPE LABELS'))}</span><b>${nE}/${LABELS.length}</b></div>
     <div class="reelinfo">${esc(nE >= LABELS.length ? t('All eight found. Reward unlocked: the BRIGHTWAVE BROADCAST look – switch it on in SETUP.') : t('Every reel hides one tape label somewhere in the picture. Tap it when you see it. Find all eight for a reward.'))}</div><div id="etiketter"></div>
@@ -442,6 +444,8 @@ async function openDoc(d, tillbaka = 'files') {
   }
   if (my !== runId) return;
   S.read[d.id] = true; save(); kollaBedrifter();
+  // s7: Halcyon-dokumentet länkar till syskonspelet
+  if (d.lank === 'jupiter') { const j = el('a', 'vcr big', `<span class="ic">▶</span>${esc(t('OPEN HALCYON_FDR.bin'))}<small>2011 JUPITER INCIDENT · APP STORE</small>`); j.href = 'https://apps.apple.com/app/id6843643256?pt=129555837&ct=saturnincident-halcyon&mt=8'; j.target = '_blank'; j.rel = 'noopener'; j.onclick = () => stat('jupiter_lank'); body.append(j); }
   const b = el('button', 'vcr', esc(t(tillbaka === 'crew' ? 'BACK TO CREW' : 'BACK TO FILES'))); b.onclick = stang; body.append(b);
 }
 
