@@ -233,6 +233,12 @@ const rgb = (c, k = 1) => `rgb(${Math.round(c[0] * k)},${Math.round(c[1] * k)},$
 function starfield(g, f, t, k = 1) { for (const [x, y, b] of f.stars) { g.fillStyle = `rgba(255,255,255,${(0.3 + b * 0.7) * k * (0.8 + 0.2 * Math.sin(t * 3 + x))})`; g.fillRect(x, y, 1, 1); } }
 function folkRitas(g, s, t, f, extra = {}) {
   const lista = layout(s).sort((a, b) => a.y - b.y);
+  // s6: LOOP 2,078 – ett ansikte för mycket: en grå, brusig gestalt längst bak som inte går att logga
+  if (f.sjunde && lista.length) {
+    const xs = lista.map((p) => p.x).sort((x, y) => x - y), mitt = xs.length > 1 ? (xs[Math.floor(xs.length / 2) - 1] + xs[Math.floor(xs.length / 2)]) / 2 : xs[0] + 30;
+    const b = lista[0], fl = Math.sin(t * 1.7) > -0.35;
+    if (fl) { g.save(); g.globalAlpha = 0.7; figur(g, 'ELI', mitt, b.y - (b.lang || 0) - 10 * b.sc, b.sc * 0.8, t, { glomd: true, stilla: f.frozen }); g.restore(); }
+  }
   for (const p of lista) figur(g, p.who, p.x, p.y - (p.lang || 0), p.sc, t, { rim: p.siluett ? CREW[p.who].col : extra.rim, siluett: p.siluett, glomd: f.glomda.has(p.who), prat: f.speaker === p.who, kamera: p.kamera, stilla: f.frozen });
 }
 

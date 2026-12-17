@@ -1082,4 +1082,23 @@ export const TAVLA = [
 // alla sex kopplade: ett sista inlägg som kopplar ihop tavlan med {handle}
 export const TAVLA_KLAR = ['kat_static', '{handle} pinned the whole board. Seat, pen, marks, clock, hand, voice. Six strings, one name in the middle, and it is not any of theirs.'];
 
+// s6: LOOP 2,078 – när slutet är sett spelas rullarna om med små ändringar. Varje ändring fästs efter den första
+// repliken eller noten som innehåller «efter». VS = en ny replik utan röst (räknas inte i röstordningen).
+const VS = (who, text) => ({ k: 'say', who, text, loop: true });
+export const LOOP = {
+  1: [{ efter: "And six. That's me.", ev: [VS('TALLY', 'seven.')] }, { efter: 'That was one time, Moose.', ev: [VS('ELI', 'Wait. Who said seven?')] }],
+  2: [{ efter: '[the radio ticks]', ev: [N('[the radio ticks seven times]')] }, { efter: 'I just clocked it at ten forty-five.', ev: [VS('LENA', 'Ten fifty-one. It was ten forty-five a second ago.')] }],
+  3: [{ efter: 'It says Tuesday.', ev: [VS('DALE', 'Two thousand and seventy-eight Tuesdays. I counted.')] }, { efter: '[the chair is empty]', ev: [N('[the chair is not empty. somebody in it waves at the lens]')] }],
+  4: [{ efter: 'America loves Sam.', ev: [VS('SAM', 'America does not know me. Somebody up there does.')] }, { efter: '[uplink: SAM]', ev: [N('[the result flickers: SAM … {handle} … SAM]')] }],
+  5: [{ efter: '[coffee spills across the table]', ev: [N('[the coffee spills upward. then it is back in the cup]')] }, { efter: 'Tuesday.', ev: [VS('ELI', "It's always Tuesday, Captain. Count the mugs.")] }],
+  6: [{ efter: "That's a… glitch.", ev: [VS('ELI', "No. Look again. There's one more now.")] }, { efter: '[One. Two. Three. Four. Five. And six.]', ev: [N('[and seven.]')] }],
+  7: [{ efter: 'Like a dog.', ev: [VS('LENA', 'Like a loop. The head has caught the tail before. Many times.')] }],
+  8: [{ efter: 'Maybe they cancelled us.', ev: [VS('DALE', 'They did. A long time ago. We kept going.')] }, { efter: '[promo: EPISODE 11 · THREE]', ev: [N('[promo: EPISODE 12 · {handle}]')] }],
+  9: [{ efter: '[nobody does]', ev: [N('[a sixth handprint. on the inside of the glass]')] }],
+  10: [{ efter: 'Look at this room.', ev: [VS('MARCUS', 'And the guy in the back. Love the static, pal.')] }],
+  11: [{ efter: '[TAPE METADATA · LAST VIEWED BY: {handle}]', ev: [N('[TAPE METADATA · TIMES VIEWED: 2,078]')] }, { efter: 'Whose watch is that?', ev: [VS('ELI', 'Ours. It has stopped every time.')] }],
+  12: [{ efter: 'Nobody remembers us. But', ev: [VS('LENA', 'Except the one who keeps rewinding.')] }, { efter: '[uplink: {handle}]', ev: [VS('TALLY', '{handle}. again.')] }],
+};
+export const LOOP_POST = ['count_me_in', 'counting along. 2,079.'];
+
 export const VOLUNTEERS = vol;

@@ -4,7 +4,7 @@
 // All text går genom t() (js/i18n.js). Spelets texter är engelska.
 import { VERSION, SAVE_KEY, APP_ID, slappDatum, slappt, nu } from './config.js';
 import { t } from './i18n.js';
-import { REELS, COMING, INTRO_POSTS, DOCS, CREW, SIX, LABELS, BOARD, ALWAYS_POST, ENDINGS, SVAR, KOM, TAVLA, TAVLA_KLAR } from './story.js';
+import { REELS, COMING, INTRO_POSTS, DOCS, CREW, SIX, LABELS, BOARD, ALWAYS_POST, ENDINGS, SVAR, KOM, TAVLA, TAVLA_KLAR, LOOP, LOOP_POST } from './story.js';
 import { Feed, portratt, tallyPortratt } from './feed.js';
 import { ACHIEVEMENTS, TALLY_FILE } from './samling.js';
 import { mountPuzzle } from './puzzles.js';
@@ -40,11 +40,12 @@ const stat = (h) => { try { globalThis.stats8?.h(h); } catch { /* ok */ } };
 //   gc = { id: true } bedrifter som Game Center har tagit emot (1.1, js/gc.js)
 //   svar = { rulle: 0|1|2 } vad spelaren svarade i tråden efter rullen (s3, SVAR i story.js)
 //   tavla = { fall: tid } rätt kopplade fall på bevistavlan (s4, TAVLA i story.js)
+//   loop = { rulle: tid } rullar sedda i LOOP 2,078 efter slutet (s6, LOOP i story.js)
 const fresh = () => ({ v: 1, handle: '', decoded: {}, played: {}, read: {}, seen: {}, log: {}, missad: {}, aterfunnen: {}, sound: true, music: true, fast: false, runs: 0, sessioner: 0, loggat: false,
-  pussel: {}, etiketter: {}, look: 'standard', bedrifter: {}, premiar: 0, oppnat: {}, annonserad: {}, sett: { bedr: {}, etik: {}, vol: {}, tally: false }, gc: {}, svar: {}, tavla: {} });
+  pussel: {}, etiketter: {}, look: 'standard', bedrifter: {}, premiar: 0, oppnat: {}, annonserad: {}, sett: { bedr: {}, etik: {}, vol: {}, tally: false }, gc: {}, svar: {}, tavla: {}, loop: {} });
 let S;
 let fanns = false;
-try { const r = localStorage.getItem(SAVE_KEY); const j = JSON.parse(r || 'null'); fanns = !!j?.handle; S = { ...fresh(), ...(j && j.v ? j : {}) }; S.sett = { ...fresh().sett, ...(S.sett || {}) }; S.svar ||= {}; S.tavla ||= {}; } catch { S = fresh(); }
+try { const r = localStorage.getItem(SAVE_KEY); const j = JSON.parse(r || 'null'); fanns = !!j?.handle; S = { ...fresh(), ...(j && j.v ? j : {}) }; S.sett = { ...fresh().sett, ...(S.sett || {}) }; S.svar ||= {}; S.tavla ||= {}; S.loop ||= {}; } catch { S = fresh(); }
 const save = () => { S.sedd = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch { /* ok */ } };
 if (S.handle) { S.sessioner++; save(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && S.handle) save(); });
@@ -131,6 +132,7 @@ function allPosts() {
   TAVLA.filter((f) => S.tavla[f.id]).sort((a, b) => S.tavla[a.id] - S.tavla[b.id]).forEach((f) => out.push({ k: 'b:' + f.id, u: f.post[0], b: f.post[1] }));
   if (TAVLA.every((f) => S.tavla[f.id])) out.push({ k: 'b:klar', u: TAVLA_KLAR[0], b: TAVLA_KLAR[1] });
   out.push(...slutPosts);
+  if (REELS.every((r) => S.loop[r.id])) out.push({ k: 'loop', u: LOOP_POST[0], b: LOOP_POST[1] });
   return out;
 }
 const nyaPosts = () => allPosts().filter((p) => !S.seen[p.k]).length;
@@ -288,7 +290,7 @@ function renderReels() {
   clearInterval(rakna);
   const nDone = REELS.filter((r) => S.played[r.id]).length, g = glomda();
   view.innerHTML = `<div class="sec-h"><span>MERIDIAN DAILIES</span><b>${esc(t('{0}/{1} RESTORED', nDone, ANTAL))}</b></div>
-    <div class="reelinfo">${esc(t('Raw, unaired footage from SIX TO SATURN (Brightwave, 2011). Cancelled after six episodes "for technical reasons".'))}<br><span class="onTape">${esc(t('FACES ON TAPE'))} <b>${6 - g.size}/6</b></span> <span class="loop">LOOP 2,077</span></div>
+    <div class="reelinfo">${esc(t('Raw, unaired footage from SIX TO SATURN (Brightwave, 2011). Cancelled after six episodes "for technical reasons".'))}<br><span class="onTape">${esc(t('FACES ON TAPE'))} <b>${6 - g.size}/6</b></span> <span class="loop">LOOP ${loopNu() ? '2,078' : '2,077'}</span></div>${loopNu() ? `<div class="loopinfo"><b>LOOP 2,078 · ${REELS.filter((r) => S.loop[r.id]).length}/${REELS.length}</b> ${esc(t('The tape has started over. Replay any reel: it is not quite the same this time.'))}</div>` : ''}
     <div id="dropout"></div><div id="reels"></div>`;
   const box = $('#reels');
   dropoutKort($('#dropout'));
@@ -751,6 +753,17 @@ function filmTill(v, tt0, my) {
   });
 }
 
+// s6: LOOP 2,078 – efter slutet är varje omspelning lite annorlunda
+const loopNu = () => !!S.ending && !!S.played[12];
+function loopEv(r) {
+  const ev = [...r.ev];
+  for (const v of LOOP[r.id] || []) {
+    const i = ev.findIndex((e) => (e.k === 'say' || e.k === 'note') && !e.loop && e.text.includes(v.efter));
+    if (i >= 0) ev.splice(i + 1, 0, ...v.ev);
+  }
+  return ev;
+}
+
 async function play(r, { spola = false } = {}) {
   const my = ++runId; A.setMusic(0); A.inmatning(); curPz = null;
   ov.hidden = false; ov.className = 'play-ov';
@@ -759,10 +772,11 @@ async function play(r, { spola = false } = {}) {
     <div class="under"><div class="trans"><div class="trans-h"><span>${esc(r.ep)}</span></div><div class="chat"></div></div>
     <aside class="editlog${innerWidth < 600 ? ' ihop' : ''}"><div class="el-h">${esc(skrubba("ELI'S TAPE LOG"))}</div><div class="el-n"></div><div class="el-body"></div></aside></div>`;
   const cv = $('canvas', ov), low = $('.lower', ov), chat = $('.chat', ov), film = $('video.film', ov), edit = $('.el-body', ov);
-  const tid = await hamtaTider(); let filmNu = '';
+  const loop = loopNu() && !!S.played[r.id], evs = loop ? loopEv(r) : r.ev;
+  const tid = loop ? {} : await hamtaTider(); let filmNu = '';   // s6: loopen har inga filmer (repliker läggs till)
   if (my !== runId) return;
   const filmAv = () => { film.pause(); film.hidden = true; film.removeAttribute('src'); filmNu = ''; };
-  feed?.stop(); feed = new Feed(cv); feed.look = S.look; feed.tc = r.tc; feed.datum = dateStamp(r.date); feed.glomda = glomda();
+  feed?.stop(); feed = new Feed(cv); feed.look = S.look; feed.tc = loop ? r.tc.replace(/^DAY [\d,]+/, 'LOOP 2,078') : r.tc; feed.datum = dateStamp(r.date); feed.glomda = glomda(); feed.sjunde = loop;
   feed.setScene(r.ev.find((e) => e.k === 'scene')?.o || r.scene); feed.resize(); feed.start(); if (spola) { feed.fx('rewind'); A.rewind(); } A.nuSpelas(`REEL ${pad(r.id)} · ${t(r.title)}`);
   const onR = () => feed && feed.resize(); window.addEventListener('resize', onR);
   $('.feedwrap', ov).onclick = () => { A.initAudio(); skipNow && skipNow(); };
@@ -781,7 +795,8 @@ async function play(r, { spola = false } = {}) {
   let sayIdx = 0, etk = null;
   const bortEtk = () => { etk?.remove(); etk = null; };
   await sleep(800);
-  for (let e of r.ev) {
+  if (loop) { S.loop[r.id] = Date.now(); save(); stat(`loop_r${r.id}`); }
+  for (let e of evs) {
     if (my !== runId) return;
     if (e.k === 'eko') {   // s3: ditt senaste svar i tråden syns i bild
       const n = Math.max(0, ...Object.keys(S.svar).map(Number).filter((x) => x < r.id && SVAR[x]?.val[S.svar[x]]));
@@ -789,7 +804,8 @@ async function play(r, { spola = false } = {}) {
       e = { k: 'note', text: e.text.replace('{svar}', SVAR[n].val[S.svar[n]][1]), mitt: true };
     }
     if (e.k === 'say') {
-      const idx = sayIdx++, g = feed.glomda, txt = tt(e.text, g), m = tid[`s${pad(r.id)}-${pad(idx)}`];
+      const idx = e.loop ? -1 : sayIdx++, g = feed.glomda, txt = tt(e.text, g), m = e.loop ? null : tid[`s${pad(r.id)}-${pad(idx)}`];
+      if (e.loop) { feed.fx('tracking', 0.4); A.tracking(0.3); }
       if (filmNu && film.paused && !film.ended) filmAv();
       if (m && filmNu === m.film) { await filmTill(film, m.fran - 0.1, my); if (my !== runId) return; }
       if (e.vo) { low.innerHTML = `<div class="lt vo"><b>BRIGHTWAVE</b><span>${esc(txt)}</span></div>`; line('vo', `<span class="u">BRIGHTWAVE</span>${esc(txt)}`); }
@@ -810,7 +826,7 @@ async function play(r, { spola = false } = {}) {
       else low.innerHTML = `<div class="lt note${e.mitt ? ' mitt' : ''}">${esc(txt)}</div>`;
       line(e.mitt ? 'note mitt' : 'note', esc(txt));
       await sleep(1400 * sp);
-    } else if (e.k === 'tc') feed.tc = e.text;
+    } else if (e.k === 'tc') feed.tc = loop ? e.text.replace(/^DAY [\d,]+/, 'LOOP 2,078') : e.text;
     else if (e.k === 'scene') { bortEtk(); feed.setScene(e.o); }
     else if (e.k === 'label') etk = visaEtikett(r, e);
     else if (e.k === 'wait') await sleep(e.ms * sp);

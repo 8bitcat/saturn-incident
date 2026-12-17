@@ -513,3 +513,8 @@ button.dropout { cursor: pointer; box-shadow: 0 0 14px rgba(63,240,255,0.15); }
 .tvk b { display: block; margin-top: 3px; font-size: 13px; }
 .tvk.fel { opacity: 0.35; text-decoration: line-through; }
 .tvk.skak { animation: shake 0.3s; }
+
+/* s6: LOOP 2,078 */
+.loopinfo { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--pink); border-radius: 3px; font-size: 12px; line-height: 1.4; color: var(--cream); background: rgba(255,79,176,0.08); }
+.loopinfo b { color: var(--pink); letter-spacing: 0.1em; margin-right: 4px; }
+.loopinfo span { float: right; color: var(--pink); }
