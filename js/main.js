@@ -139,9 +139,12 @@ function nyttMarken() {
 // små skyltar överst (bedrift, bandetikett) – en i taget
 const toastKo = [];
 function toast(rubrik, text) { toastKo.push([rubrik, text]); if (toastKo.length === 1) nastaToast(); }
+// a1: skylten väntar medan RESTORED-stämpeln och starten på rullen visas, och läggs nedtill under en rulle (tidkoden sitter överst)
+let toastVanta = 0;
 function nastaToast() {
   const x = toastKo[0]; if (!x) return;
-  const d = el('div', 'toast', `<small>${esc(x[0])}</small><b>${esc(x[1])}</b>`); $('#app').append(d); A.pip(1568, 0.08, 0.05, 'square');
+  if (Date.now() < toastVanta) { setTimeout(nastaToast, toastVanta - Date.now() + 50); return; }
+  const d = el('div', 'toast' + (!ov.hidden && ov.classList.contains('play-ov') ? ' nere' : ''), `<small>${esc(x[0])}</small><b>${esc(x[1])}</b>`); $('#app').append(d); A.pip(1568, 0.08, 0.05, 'square');
   setTimeout(() => { d.classList.add('ut'); setTimeout(() => { d.remove(); toastKo.shift(); nastaToast(); }, 350); }, 2600);
 }
 function userCol(u) {
@@ -282,6 +285,9 @@ function renderReels() {
       ${miss.length ? `<div class="miss">${esc(t('{0} FACE NOT ON TAPE · REPLAY', miss.length))}</div>` : ''}</div>
       <div class="st">${esc(label)}${paid && efter ? `<small>${esc(efter)}</small>` : ''}</div>`);
     b.onclick = () => { A.initAudio(); A.knapp(); openReel(r, b); };
+    // a5: en ny rulle att restaurera glider in med spårningsbrus första gången arkivet visar den
+    if (st === 'next' && S.nastaVisad !== r.id) { b.classList.add('inglid'); S.nastaVisad = r.id; save(); setTimeout(() => A.tracking(0.4), 250); }
+    if (upplast && r.id > K.FREE) { b.classList.add('upplast'); b.style.animationDelay = (r.id - K.FREE - 1) * 0.2 + 's'; }
     box.append(b);
   }
   // nästa avsnitt: släpps en i veckan, med nedräkning
@@ -308,14 +314,14 @@ function openReel(r, knappEl) {
   const st = reelState(r);
   if (st === 'locked' || st === 'coming') { A.fel(); knappEl?.classList.add('shake'); setTimeout(() => knappEl?.classList.remove('shake'), 300); return; }
   if (r.id >= 5 && !S.oppnat[r.id]) { S.oppnat[r.id] = true; save(); updateBadge(); }
-  if (K.last(r.id) && st !== 'done') { paywall(() => openReel(r)); return; }
+  if (K.last(r.id) && st !== 'done') { paywall(() => openReel(r), 'rulle' + r.id); return; }
   if (st === 'next') openPuzzle(r); else play(r);
 }
 
 // ---------- köpet ----------
-async function paywall(after) {
+async function paywall(after, kalla = 'annat') {
   const app = K.iApp(), harProdukt = app && !!(await K.hamtaPris());
-  stat('sparr_visad');
+  stat('sparr_visad'); stat(`sparr_visad_${kalla}`);   // p1: varifrån spärren öppnades
   ov.hidden = false; ov.className = 'paywall-ov';
   ov.innerHTML = `<div class="ov-top"><button class="x back">✕</button><span class="ov-t">${esc(t('SEASON PASS'))}</span></div>
     <div class="paywall">
@@ -335,7 +341,8 @@ async function paywall(after) {
   if (!harProdukt) return;
   K.hamtaPris().then((p) => { if (p && $('#pris')) $('#pris').textContent = p; });
   const res = (r) => {
-    if (r === 'ok') { A.klar(); close(); after?.(); if (tab === 'reels') renderReels(); return; }
+    // a7: kassetterna 4–12 glider in en i taget med REC-lampan, sedan fortsätter det spelaren var på väg till
+    if (r === 'ok') { A.klar(); close(); const fore = tab; upplast = true; show('reels'); setTimeout(() => { upplast = false; if (fore === 'settings') show('settings'); else after?.(); }, 2600); return; }
     $('#msg').textContent = { vantar: t('The purchase is waiting for approval. It unlocks when it is done.'), inget: t('No purchase to restore on this Apple ID.'), fel: t('The purchase did not go through. Try again in a moment.'), avbrutet: '' }[r] || '';
   };
   $('#buy').onclick = async () => { $('#buy').disabled = true; res(await K.kopa()); if ($('#buy')) $('#buy').disabled = false; };
@@ -512,7 +519,7 @@ function renderSettings() {
   if ($('#look')) $('#look').onclick = () => { S.look = S.look === 'broadcast' ? 'standard' : 'broadcast'; save(); A.knapp(true); renderSettings(); };
   $('#more').onclick = () => { A.knapp(); fler(); };
   if ($('#gcset')) $('#gcset').onclick = () => { A.knapp(); GC.visaGC(); };
-  if ($('#unl')) $('#unl').onclick = () => paywall(renderSettings);
+  if ($('#unl')) $('#unl').onclick = () => paywall(renderSettings, 'setup');
   if ($('#rst')) $('#rst').onclick = async () => { $('#rst').textContent = '…'; const r = await K.aterstall(); $('#rst').textContent = r === 'ok' ? t('UNLOCKED') : r === 'inget' ? t('NOTHING TO RESTORE') : t('TRY AGAIN'); };
   $('#wipe').onclick = () => { if (!confirm(t('Erase all progress, every logged face and your handle?'))) return; const keep = { sound: S.sound, music: S.music }; S = { ...fresh(), ...keep }; save(); boot(); };
 }
@@ -545,7 +552,7 @@ function fler() {
 }
 
 // ---------- minispelet före rullen ----------
-let curPz = null;
+let curPz = null, upplast = false;
 function openPuzzle(r) {
   A.setMusic(0); A.setHum(0.4); ov.hidden = false; ov.className = 'pz-ov';
   ov.innerHTML = `<div class="ov-top"><button class="x back">◀ ${esc(t('REELS'))}</button><span class="ov-t">REEL ${pad(r.id)} · ${esc(t(r.title))}</span></div><div class="pz"></div>`;
@@ -556,10 +563,13 @@ function openPuzzle(r) {
       // bästa resultatet sparas: ett hopp ersätts av en riktig lösning, fel räknas som minst, exakt en gång = exakt
       const f = S.pussel[r.id];
       S.pussel[r.id] = !f || (f.hoppat && !res.hoppat) ? { fel: res.fel || 0, hoppat: !!res.hoppat, exakt: !!res.exakt } : { fel: Math.min(f.fel, res.hoppat ? f.fel : res.fel || 0), hoppat: f.hoppat && !!res.hoppat, exakt: f.exakt || !!res.exakt };
+      toastVanta = Date.now() + 1100 + 3000;
       save(); kollaBedrifter();
-      if (r.id === 1) stat('pussel1_klar');
+      stat(`pussel${r.id}_klar`);   // p1: alla minispel mäts, inte bara det första
       betygOgonblick('pussel', { ny: S.sessioner < 2 });
-      setTimeout(() => { if (curPz === pz) play(r); }, 1100);
+      // a6: stämpeln RESTORED och en snabb spolning in i rullen i stället för ett rakt klipp
+      $('.pz', ov)?.append(el('div', 'stampel', esc(t('RESTORED')))); A.slutare();
+      setTimeout(() => { if (curPz === pz) play(r, { spola: true }); }, 1100);
     },
     onFail: () => { ov.classList.add('shake'); setTimeout(() => ov.classList.remove('shake'), 300); },
   });
@@ -594,7 +604,7 @@ function filmTill(v, tt0, my) {
   });
 }
 
-async function play(r) {
+async function play(r, { spola = false } = {}) {
   const my = ++runId; A.setMusic(0); A.inmatning(); curPz = null;
   ov.hidden = false; ov.className = 'play-ov';
   ov.innerHTML = `<div class="ov-top"><button class="x back">◀ ${esc(t('REELS'))}</button><span class="ov-t">REEL ${pad(r.id)} · ${esc(t(r.title))}</span></div>
@@ -606,7 +616,7 @@ async function play(r) {
   if (my !== runId) return;
   const filmAv = () => { film.pause(); film.hidden = true; film.removeAttribute('src'); filmNu = ''; };
   feed?.stop(); feed = new Feed(cv); feed.look = S.look; feed.tc = r.tc; feed.datum = dateStamp(r.date); feed.glomda = glomda();
-  feed.setScene(r.ev.find((e) => e.k === 'scene')?.o || r.scene); feed.resize(); feed.start(); A.nuSpelas(`REEL ${pad(r.id)} · ${t(r.title)}`);
+  feed.setScene(r.ev.find((e) => e.k === 'scene')?.o || r.scene); feed.resize(); feed.start(); if (spola) { feed.fx('rewind'); A.rewind(); } A.nuSpelas(`REEL ${pad(r.id)} · ${t(r.title)}`);
   const onR = () => feed && feed.resize(); window.addEventListener('resize', onR);
   $('.feedwrap', ov).onclick = () => { A.initAudio(); skipNow && skipNow(); };
   const avsluta = () => { runId++; filmAv(); feed.stop(); window.removeEventListener('resize', onR); };
@@ -694,7 +704,7 @@ async function play(r) {
   const bb = el('button', 'vcr', `<span class="ic">⏏</span>${esc(t('BACK TO REELS'))}`); bb.id = 'footReels'; bb.onclick = () => { A.knapp(); stopFeed(); closeOv(); show('reels'); }; foot.append(bb);
   // glada ögonblick: först notisfrågan (en gång, efter första rullen), annars kanske betygsfrågan
   // notisfrågan först när väntan på nästa sändning börjar (ingen spelbar rulle kvar), så att «every Tuesday» stämmer
-  if (forstaGangen && (Q.get('notisruta') === '1' || (!nx && await NT.kanFraga()))) notisRuta(foot);
+  if (forstaGangen && (Q.get('notisruta') === '1' || (!nx && await NT.kanFraga()))) notisRuta(foot, r.id);
   else if (forstaGangen) betygOgonblick('rulle', { ny: S.sessioner < 2 });
 }
 // E3: rullens gömda bandetikett syns i bilden tills nästa scen eller LOG; ett tryck och den är tagen
@@ -709,7 +719,17 @@ function visaEtikett(r, e) {
     b.classList.add('tagen'); setTimeout(() => b.remove(), 650);
     toast(t('TAPE LABEL FOUND · {0}/{1}', nEtiketter(), LABELS.length), L.text); kollaBedrifter(); updateBadge();
   };
-  $('.feedwrap', ov).append(b);
+  // m11: den allra första etiketten glimmar och säger «Tap it!» en gång, så att samlingen upptäcks
+  if (!nEtiketter() && !S.tipsEtikett) { b.classList.add('forsta'); b.dataset.tips = t('Tap it!'); S.tipsEtikett = true; save(); }
+  const wrap = $('.feedwrap', ov); wrap.append(b);
+  // a3: etiketten hålls innanför bildens kant
+  requestAnimationFrame(() => {
+    if (!b.isConnected) return;
+    const W = wrap.getBoundingClientRect(), R = b.getBoundingClientRect(), k = 6;
+    const dx = R.left < W.left + k ? W.left + k - R.left : R.right > W.right - k ? W.right - k - R.right : 0;
+    const dy = R.top < W.top + k ? W.top + k - R.top : R.bottom > W.bottom - k ? W.bottom - k - R.bottom : 0;
+    if (dx || dy) { b.style.left = `calc(${e.x * 100}% + ${dx}px)`; b.style.top = `calc(${e.y * 100}% + ${dy}px)`; }
+  });
   return b;
 }
 // «TUE 22 DEC» för sändningsdagen (lokal tid)
@@ -779,7 +799,8 @@ async function logga(e, r, my) {
 }
 
 // ---------- notisfrågan: spelets egen ruta först, sedan iOS ----------
-function notisRuta(foot) {
+function notisRuta(foot, rulle = 0) {
+  stat('notis_fragad'); stat(`notis_fragad_r${rulle}`);   // p1: efter vilken rulle frågan kom
   const m = el('div', 'modal', `<div class="bumper"><small>BRIGHTWAVE</small><h3>${esc(t("DON'T MISS AN EPISODE"))}</h3>
     <p>${esc(t('A new reel is restored every Tuesday. Want a heads-up when the next one is ready?'))}</p>
     <button class="vcr big" id="nja"><span class="ic">●</span>${esc(t('YES, TELL ME'))}</button><button class="vcr" id="nnej">${esc(t('NOT NOW'))}</button></div>`);

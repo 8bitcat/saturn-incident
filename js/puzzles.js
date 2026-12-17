@@ -29,7 +29,7 @@ export function mountPuzzle(root, def, { onSolve, onFail, reelNr, namn = (w) => 
   let solved = false, nFel = 0, hj = null;
   const done = (o = {}) => { if (solved) return; solved = true; api.stop(); hj?.stopp(); A.stopTone(); A.setStatic(0); A.klar(); root.classList.add('pz-ok'); onSolve({ fel: nFel, hoppat: !!o.hoppat, exakt: !!o.exakt }); };
   const fail = () => { nFel++; A.fel(); onFail && onFail(); hj?.fel(); };
-  const hjalp = (ledtradar, o) => (hj = hjalpare(root, ledtradar, done, o));
+  const hjalp = (ledtradar, o) => (hj = hjalpare(root, ledtradar, done, { ...o, nr: reelNr }));
   const F = { timecode, occult, clean, tally, headcount, splice, drift, tune }[def.type];
   if (F) F(root, def, { sub, nm, done, api, fail, namn, hjalp });
   else { sub.textContent = '…'; setTimeout(done, 400); }
@@ -59,7 +59,7 @@ function timecode(root, def, { sub, nm, done, api, hjalp }) {
   inp.value = Math.round(start * 1000); rad.append(inp); root.append(rad);
   if (def.tutorial) { const hand = el('div', 'pz-hint', `<span>☝</span> ${t('drag')}`); wrap.append(hand); inp.addEventListener('input', () => hand.remove(), { once: true }); }
   // hjälpen (rapporten 17 dec, u2): rulle 1–4 hade ingen, och 25 % av de nya spelarna slutade här
-  hjalp([t('The tall spike in the sound track is the bang. Slide it right until it sits under the white CLAP frame.'), t('Watch OFFSET under the picture: get it to 00 FRAMES, then let go and wait for SYNC LOCK.')], { sek: 50, ledSek: [18, 34] });
+  hjalp([t('The tall spike in the sound track is the bang. Slide it right until it sits under the white CLAP frame.'), t('Watch OFFSET under the picture: get it to 00 FRAMES, then let go and wait for SYNC LOCK.')], { sek: 50, ledSek: [20, 34] });
   let val = start, lock = 0, run = true, last = tid(), fas = 0, dra = null;
   inp.oninput = () => { val = inp.value / 1000; };
   // dra direkt på ljudspåret i bilden
@@ -92,6 +92,8 @@ function timecode(root, def, { sub, nm, done, api, hjalp }) {
     ctx.strokeStyle = inne ? '#8ff0a4' : '#3ff0ff'; ctx.lineWidth = Math.max(1, w / 260); ctx.beginPath();
     for (let x = 0; x <= w; x += 2) { const d = Math.abs(x - (mid + dx)), spik = Math.exp(-(d * d) / (w * w * 0.0006)); const y = (Math.sin(x * 0.21) * 0.08 + Math.sin(x * 0.047) * 0.06 + (Math.random() - 0.5) * 0.08) * (1 - spik) + spik * (x % 4 ? 0.9 : -0.9); ctx[x ? 'lineTo' : 'moveTo'](x, ay + ah / 2 - y * ah * 0.45); }
     ctx.stroke();
+    // m4: ett svagt spöke under CLAP visar var smällen ska sitta (bara på första rullen)
+    if (def.tutorial && !inne) { ctx.save(); ctx.setLineDash([w / 120, w / 120]); ctx.strokeStyle = 'rgba(244,241,232,0.28)'; ctx.lineWidth = Math.max(1, w / 300); ctx.beginPath(); ctx.moveTo(mid - fw * 0.35, ay + ah / 2); ctx.lineTo(mid, ay + ah * 0.06); ctx.lineTo(mid + fw * 0.35, ay + ah / 2); ctx.lineTo(mid, ay + ah * 0.94); ctx.closePath(); ctx.stroke(); ctx.restore(); }
     // spelhuvudet
     ctx.fillStyle = inne ? 'rgba(143,240,164,0.9)' : 'rgba(255,79,176,0.9)'; ctx.fillRect(mid - 1, by - 2, 2, ay + ah - by + 4);
     ctx.fillStyle = '#f4f1e8'; ctx.font = `bold ${Math.round(w / 34)}px "Courier New", monospace`; ctx.textAlign = 'left';
@@ -267,7 +269,9 @@ function tally(root, def, { sub, nm, done, api, fail, hjalp }) {
 // ---------- hjälpen i de nya pusslen: ingen ska fastna ----------
 // En ledtråd per fel (eller efter ledSek sekunder), och efter `fel` fel eller `sek` sekunder en knapp som klipper in
 // rullen ändå. Att hoppa räknas inte som perfekt (bandetiketter och bedrifter), men berättelsen går vidare.
-function hjalpare(root, ledtradar, done, { sek = 60, fel = 3, ledSek = [], visa: vid = () => {}, fore = null } = {}) {
+// p1 (rapporten 17 dec): ledtrådar och hopp mäts per minispel
+const st8 = (h) => { try { globalThis.stats8?.h(h); } catch { /* ok */ } };
+function hjalpare(root, ledtradar, done, { sek = 60, fel = 3, ledSek = [], visa: vid = () => {}, fore = null, nr = 0 } = {}) {
   const box = el('div', 'pz-help'); if (fore) root.insertBefore(box, fore); else root.append(box);
   // syns ledtråden eller SKIP under skärmkanten rullas den fram (rapporten 17 dec)
   const fram = () => setTimeout(() => { try { box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch { /* ok */ } }, 60);
@@ -275,11 +279,12 @@ function hjalpare(root, ledtradar, done, { sek = 60, fel = 3, ledSek = [], visa:
   const visa = (i) => {
     i = Math.min(i, ledtradar.length - 1); if (i <= visad) return; visad = i;
     let p = box.querySelector('.pz-hinttext'); if (!p) { p = el('p', 'pz-hinttext'); box.prepend(p); }
+    if (i === 0) { st8('pussel_ledtrad'); st8(`pussel${nr}_ledtrad`); }
     p.innerHTML = `<b>${t('HINT')}</b> ${ledtradar[i]}`; vid(i); A.pip(1500, 0.05, 0.04, 'triangle'); fram();
   };
   const skip = () => {
     if (skipVisad) return; skipVisad = true;
-    const b = el('button', 'vcr pz-skip', `⏭ ${t('SKIP · USE A ROUGH CUT')}`); b.onclick = () => { A.knapp(); done({ hoppat: true }); };
+    const b = el('button', 'vcr pz-skip', `⏭ ${t('SKIP · USE A ROUGH CUT')}`); b.onclick = () => { A.knapp(); st8('pussel_hoppat'); st8(`pussel${nr}_hoppat`); done({ hoppat: true }); };
     box.append(b); fram();
   };
   const tms = [setTimeout(skip, sek * 1000), ...ledSek.map((s2, i) => setTimeout(() => visa(i), s2 * 1000))];
