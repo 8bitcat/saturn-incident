@@ -1,4 +1,4 @@
-# Överlämning – 2011 Saturn Incident (2026-12-17)
+# Överlämning – 2011 Saturn Incident (2026-12-17, bekräftad 2026-12-18: inget pågår, ingen vakt, inga köjobb)
 
 ## Läget nu
 - **1.1 är ute** (bygge 3, READY_FOR_SALE, kollat 17 dec med `asc-app.mjs koll`):
